@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IBN Chit — Member</title>
+<meta name="theme-color" content="#2b2f8f">
+<meta name="description" content="IBN Chit Fund member app — see your dues, next draw, results and pay by UPI.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--m:#2b2f8f;--m2:#4549c4;--c:#ff7a59;--cc:#ffe8e1;--t:#1f7a8c;--tc:#dcf1f4;--bg:#f5f6fb;--sf:#fff;--sf2:#eceef7;--tx:#161833;--mut:#626683;--ln:#e1e3ef;--bad:#b3261e;--badc:#fbe3e0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.num{font-family:'Space Grotesk',system-ui,sans-serif}
+#app{max-width:480px;margin:0 auto;padding:0 16px 104px;min-height:100vh}
+.top{display:flex;align-items:center;gap:10px;padding:16px 0 12px}
+.top h1{font-size:19px;flex:1;font-weight:800}
+.logo{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--m2),var(--m));border:2px solid var(--c);display:grid;place-items:center;color:#fff;font:800 12px 'Space Grotesk',system-ui,sans-serif;flex-shrink:0}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:20px;padding:16px;margin-bottom:12px}
+.hero{background:linear-gradient(140deg,var(--m),var(--m2) 75%,#5b5fd6);color:#fff;border:0;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-50px;top:-50px;width:170px;height:170px;border-radius:50%;border:18px solid rgba(255,255,255,.08)}
+.hero>*{position:relative;z-index:1}
+.lbl{font-size:13px;font-weight:600;opacity:.85}
+.big{font:700 32px 'Space Grotesk',system-ui,sans-serif;margin:2px 0 6px}
+.row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}
+.mut{color:var(--mut);font-size:13px}
+h2{font-size:16px;font-weight:800;margin:18px 2px 10px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;background:var(--sf2);color:var(--mut);white-space:nowrap}
+.chip.ok{background:var(--tc);color:var(--t)}.chip.bad{background:var(--badc);color:var(--bad)}.chip.c{background:var(--cc);color:#b2401f}.chip.w{background:rgba(255,255,255,.18);color:#fff}
+.btn{border:0;border-radius:14px;padding:13px 16px;font:700 15px 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer;background:var(--m);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.c{background:linear-gradient(180deg,#ff8f73,var(--c))}.btn.ghost{background:var(--sf2);color:var(--tx)}.btn.glass{background:rgba(255,255,255,.16)}.btn.full{width:100%}.btn.sm{padding:8px 12px;font-size:13px;border-radius:11px}
+.btn:active{transform:scale(.97)}.btn[disabled]{opacity:.5}
+.in{width:100%;padding:14px;border:1px solid var(--ln);border-radius:14px;font:600 18px 'Space Grotesk',system-ui,sans-serif;background:var(--sf);color:var(--tx);letter-spacing:.5px}
+.in:focus{outline:2px solid var(--c);border-color:transparent}
+.countdown{display:flex;gap:8px;margin-top:10px}
+.countdown div{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:6px 10px;text-align:center;min-width:54px}
+.countdown b{font:700 20px 'Space Grotesk',system-ui,sans-serif;display:block}.countdown span{font-size:10px;opacity:.8}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:12px}
+.stat span{font-size:12px;color:var(--mut)}.stat b{display:block;font:700 19px 'Space Grotesk',system-ui,sans-serif;margin-top:2px}
+.list .item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--ln)}.list .item:last-child{border-bottom:0}
+.grow{flex:1;min-width:0}.grow b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex-shrink:0;background:var(--sf2)}
+.ic.ok{background:var(--tc)}.ic.bad{background:var(--badc)}.ic.c{background:var(--cc)}
+.months{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mo{border-radius:14px;padding:10px 4px;text-align:center;border:1px solid var(--ln);background:var(--sf)}
+.mo b{display:block;font-size:13px}.mo span{font-size:11px;color:var(--mut)}
+.mo.ok{background:var(--tc);border-color:transparent}.mo.ok span{color:var(--t)}.mo.due{background:var(--badc);border-color:transparent}.mo.due span{color:var(--bad)}
+.tl{border-left:2px solid var(--ln);margin-left:8px;padding-left:16px}
+.tl .t{position:relative;padding-bottom:14px}
+.tl .t:before{content:"";position:absolute;left:-22px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--ln)}
+.tl .t.done:before{background:var(--t)}.tl .t.next:before{background:var(--c);box-shadow:0 0 0 4px var(--cc)}.tl .t.me:before{background:var(--c)}
+.tl .mh{font-weight:800;color:var(--m);margin:4px 0 8px;font-size:13px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--sf);border-top:1px solid var(--ln);display:flex;justify-content:center;padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:10}
+nav.tabs div{display:flex;max-width:480px;width:100%}
+nav.tabs a{flex:1;text-align:center;text-decoration:none;color:var(--mut);font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav.tabs a i{font-style:normal;width:56px;height:30px;border-radius:99px;display:grid;place-items:center;font-size:18px}
+nav.tabs a.on{color:var(--m)}nav.tabs a.on i{background:#e6e7fb}
+.demo{background:#e6e7fb;color:var(--m);font-size:12px;padding:8px 12px;border-radius:12px;margin-bottom:12px;text-align:center}
+.login{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px 4px 40px}
+.otp{display:flex;gap:10px;justify-content:center}.otp input{width:56px;height:62px;text-align:center;font-size:26px;padding:0}
+.toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:var(--tx);color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw;text-align:center}
+.sheet-bg{position:fixed;inset:0;background:rgba(12,14,40,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--sf);width:100%;max-width:480px;border-radius:26px 26px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto;animation:up .25s}
+@keyframes up{from{transform:translateY(100%)}}
+.won{background:linear-gradient(140deg,#ff8f73,var(--c));color:#fff;border:0}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}.dots i{width:12px;height:12px;border-radius:4px;background:rgba(255,255,255,.2)}.dots i.f{background:#ffd2c4}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabs" id="nav" hidden><div>
+<a href="#/" data-t=""><i>🏠</i>Home</a>
+<a href="#/payments" data-t="payments"><i>💳</i>Payments</a>
+<a href="#/draws" data-t="draws"><i>🎯</i>Draws</a>
+<a href="#/profile" data-t="profile"><i>👤</i>Profile</a>
+</div></nav>
+<script>
+{
+/* ---------- config (demo) ---------- */
+const UPI_ID='ibnchitfund@upi';               // replace with the real UPI ID
+const ORGANISER='919906000000';               // organiser WhatsApp, with country code
+const PLAN={months:12,monthly:5000,dates:[5,20],perDraw:2,drawTime:'17:00',start:new Date(2027,0,1),dueDay:5};
+
+/* ---------- demo data: mirrors the admin app's 48 sample members ---------- */
+const first=['Mohammad','Abdul','Ghulam','Bashir','Nazir','Mushtaq','Showkat','Tariq','Fayaz','Imtiyaz','Rouf','Gulzar','Shabir','Aijaz','Javid','Riyaz','Mudasir','Irfan','Sajad','Bilal','Aamir','Danish','Faisal','Junaid'];
+const last=['Bhat','Mir','Dar','Lone','Wani','Sofi','Khan','Malik','Shah','Rather','Ganie','Sheikh'];
+const MEMBERS=Array.from({length:48},(_,i)=>({id:'m'+i,no:i+1,name:first[i%24]+' '+last[(i*7+Math.floor(i/24))%12],phone:'99'+String(10000000+i*1371137).slice(-8)}));
+const PAID={0:new Set(MEMBERS.filter((_,i)=>i%5!==2).map(m=>m.id))};
+const DRAWS=[];                                  // filled by the organiser app once live
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ord=n=>n+(n%10==1&&n!=11?'st':n%10==2&&n!=12?'nd':n%10==3&&n!=13?'rd':'th');
+const fmtD=d=>d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
+const fmtT=d=>d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+const EV=PLAN.months*PLAN.dates.length;
+const payout=PLAN.monthly*MEMBERS.length/(PLAN.dates.length*PLAN.perDraw);
+const evDate=k=>{const[h,mi]=PLAN.drawTime.split(':');return new Date(PLAN.start.getFullYear(),PLAN.start.getMonth()+Math.floor(k/PLAN.dates.length),PLAN.dates[k%PLAN.dates.length],+h,+mi)};
+const monthDate=m=>new Date(PLAN.start.getFullYear(),PLAN.start.getMonth()+m,1);
+const monthName=m=>{const d=monthDate(m);return MON[d.getMonth()]+' '+d.getFullYear()};
+const curMonth=()=>Math.min(Math.floor(DRAWS.length/PLAN.dates.length),PLAN.months-1);
+const nextDate=()=>DRAWS.length<EV?evDate(DRAWS.length):null;
+const paid=(m,id)=>!!PAID[m]?.has(id);
+const wonAt=id=>DRAWS.findIndex(d=>d.includes(id));
+const byId=id=>MEMBERS.find(m=>m.id===id);
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2400)}
+function sheet(h){const bg=document.createElement('div');bg.className='sheet-bg';bg.innerHTML=`<div class="sheet">${h}</div>`;bg.onclick=e=>{if(e.target===bg||e.target.dataset.close!==undefined)bg.remove()};document.body.appendChild(bg)}
+
+let me=null;try{me=byId(localStorage.getItem('ibn_member'))}catch(e){}
+let step='phone',phone='',timer;
+
+/* ---------- login ---------- */
+function Login(){
+  if(step==='phone')return `<div class="login"><div style="text-align:center;margin-bottom:28px"><div class="logo" style="width:72px;height:72px;font-size:18px;margin:0 auto 14px">IBN</div>
+  <h1 style="font-size:24px;font-weight:800">IBN Chit Fund</h1><p class="mut" style="margin-top:6px">Member login</p></div>
+  <label class="mut" for="ph" style="font-weight:700;display:block;margin-bottom:6px">Your registered mobile number</label>
+  <div class="row" style="gap:8px"><span class="in" style="width:auto;color:var(--mut)">+91</span><input class="in" id="ph" inputmode="numeric" maxlength="10" placeholder="10-digit number" value="${esc(phone)}" autocomplete="tel"></div>
+  <button class="btn full" style="margin-top:14px" id="send">Get OTP on WhatsApp</button>
+  <div class="card" style="margin-top:22px"><b style="font-size:13px">Demo — tap a sample member</b><div class="list" style="margin-top:4px">${[0,7,13,30].map(i=>MEMBERS[i]).map(m=>`<div class="item" style="cursor:pointer" data-ph="${m.phone}"><div class="grow"><b>${esc(m.name)}</b><span class="mut">+91 ${m.phone}</span></div><span class="chip">Use</span></div>`).join('')}</div></div></div>`;
+  return `<div class="login"><button class="btn ghost sm" style="align-self:flex-start;margin-bottom:24px" id="bk">← Change number</button>
+  <h1 style="font-size:22px;font-weight:800">Enter OTP</h1><p class="mut" style="margin:6px 0 20px">Sent on WhatsApp to +91 ${esc(phone)}</p>
+  <div class="otp">${[0,1,2,3].map(i=>`<input class="in" inputmode="numeric" maxlength="1" data-i="${i}" aria-label="Digit ${i+1}">`).join('')}</div>
+  <button class="btn full" style="margin-top:20px" id="ver">Verify &amp; continue</button>
+  <p class="demo" style="margin-top:18px">Demo OTP: <b>1234</b></p></div>`;
+}
+function bindLogin(){
+  if(step==='phone'){const go=()=>{phone=$('#ph').value.replace(/\D/g,'').slice(-10);if(phone.length!==10)return toast('Enter your 10-digit number');
+      if(!MEMBERS.some(m=>m.phone===phone))return toast('This number is not registered with IBN Chit Fund');step='otp';render()};
+    $('#send').onclick=go;$('#ph').onkeydown=e=>{if(e.key==='Enter')go()};
+    document.querySelectorAll('[data-ph]').forEach(el=>el.onclick=()=>{phone=el.dataset.ph;step='otp';render()});return}
+  const ins=[...document.querySelectorAll('.otp input')];ins[0].focus();
+  ins.forEach((x,i)=>{x.oninput=()=>{x.value=x.value.replace(/\D/g,'');if(x.value&&ins[i+1])ins[i+1].focus();if(ins.every(y=>y.value))verify()};x.onkeydown=e=>{if(e.key==='Backspace'&&!x.value&&ins[i-1])ins[i-1].focus()}});
+  const verify=()=>{if(ins.map(y=>y.value).join('')!=='1234'){toast('Wrong OTP — demo OTP is 1234');ins.forEach(y=>y.value='');ins[0].focus();return}
+    me=MEMBERS.find(m=>m.phone===phone);try{localStorage.setItem('ibn_member',me.id)}catch(e){}step='phone';location.hash='#/';render()};
+  $('#ver').onclick=verify;$('#bk').onclick=()=>{step='phone';render()};
+}
+
+/* ---------- screens ---------- */
+const hdr=t=>`<div class="top"><div class="logo">IBN</div><h1>${t}</h1></div>`;
+function upiLink(m){return `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent('IBN Chit Fund')}&am=${PLAN.monthly}&cu=INR&tn=${encodeURIComponent('IBN '+monthName(m)+' #'+me.no)}`}
+function payBox(m){return `<a class="btn c full" href="${upiLink(m)}" onclick="window._upi()">Pay ${inr(PLAN.monthly)} by UPI</a>
+  <p class="mut" style="text-align:center;margin-top:8px">Opens GPay / PhonePe / Paytm · UPI ID ${esc(UPI_ID)}</p>`}
+window._upi=()=>setTimeout(()=>toast('After paying, the organiser will confirm and your status turns Paid'),600);
+
+function Home(){
+  const m=curMonth(),d=nextDate(),p=paid(m,me.id),w=wonAt(me.id),dueBy=new Date(monthDate(m).getFullYear(),monthDate(m).getMonth(),PLAN.dueDay);
+  const winners=DRAWS.length*PLAN.perDraw;
+  return hdr('Hi, '+esc(me.name.split(' ')[0]))+`<div class="demo">Demo — sample data. Live data comes from the organiser.</div>
+  <div class="card" style="border-color:${p?'#bfe3ea':'#f6c9c4'}"><div class="row between"><span class="mut" style="font-weight:700">${monthName(m)} contribution</span><span class="chip ${p?'ok':'bad'}">${p?'✓ Paid':'Due'}</span></div>
+  <div class="big" style="color:${p?'var(--t)':'var(--tx)'}">${inr(PLAN.monthly)}</div>
+  ${p?`<p class="mut">Received — thank you. Next due ${ord(PLAN.dueDay)} ${monthName(Math.min(m+1,PLAN.months-1))}.</p>`:`<p class="mut" style="margin-bottom:12px">Please pay by <b style="color:var(--bad)">${fmtD(dueBy)}</b>, before the draw.</p>${payBox(m)}`}</div>
+  ${d?`<div class="card hero"><div class="lbl">Next draw · ${g(DRAWS.length)} of ${EV}</div><div class="big">${fmtD(d)}</div><div style="font-size:13px;opacity:.9">🕔 ${fmtT(d)} · ${PLAN.perDraw} winners × ${inr(payout)}</div><div class="countdown" id="cd"></div></div>`:''}
+  ${w>=0?`<div class="card won"><div class="lbl">🎉 You won</div><div class="big">${inr(payout)}</div><div style="font-size:13px">Draw ${w+1} · ${fmtD(evDate(w))}. Keep paying monthly until the term ends.</div></div>`
+  :`<div class="card"><div class="row between"><b>My chit</b><span class="chip c">In the pot</span></div><p class="mut" style="margin-top:6px">You're in every draw until you win. ${MEMBERS.length-winners} of ${MEMBERS.length} members are still waiting.</p></div>`}
+  <div class="grid2"><div class="stat"><span>I've paid</span><b>${inr(Object.keys(PAID).filter(k=>paid(+k,me.id)).length*PLAN.monthly)}</b></div><div class="stat"><span>Payout when I win</span><b>${inr(payout)}</b></div></div>
+  <div class="card hero" style="padding:14px"><div class="row between"><b>Winners so far</b><span class="chip w">${winners}/${MEMBERS.length}</span></div><div class="dots">${MEMBERS.map((_,i)=>`<i class="${i<winners?'f':''}"></i>`).join('')}</div></div>
+  <a class="btn ghost full" href="https://wa.me/${ORGANISER}?text=${encodeURIComponent('Assalamu Alaikum, this is '+me.name+' (IBN member #'+me.no+'). ')}" target="_blank" rel="noopener">💬 Message organiser</a>`;
+}
+const g=k=>'Draw '+(k+1);
+function Payments(){
+  const cm=curMonth();let paidN=0;
+  const cells=Array.from({length:PLAN.months},(_,m)=>{const p=paid(m,me.id);if(p)paidN++;const st=p?'ok':m<=cm?'due':'';
+    return `<div class="mo ${st}"><b>${MON[monthDate(m).getMonth()]}</b><span>${p?'Paid':m<=cm?'Due':'—'}</span></div>`}).join('');
+  return hdr('My payments')+`<div class="grid2"><div class="stat"><span>Paid</span><b style="color:var(--t)">${inr(paidN*PLAN.monthly)}</b></div><div class="stat"><span>Remaining</span><b>${inr((PLAN.months-paidN)*PLAN.monthly)}</b></div></div>
+  <div class="card"><div class="row between" style="margin-bottom:12px"><b>${monthDate(0).getFullYear()} · 12 months</b><span class="mut">${paidN}/${PLAN.months}</span></div><div class="months">${cells}</div></div>
+  ${!paid(cm,me.id)?`<div class="card"><b>${monthName(cm)} is due</b><p class="mut" style="margin:4px 0 12px">Due by ${ord(PLAN.dueDay)} ${monthName(cm)}</p>${payBox(cm)}</div>`:''}
+  <h2>Receipts</h2><div class="card list">${Array.from({length:PLAN.months},(_,m)=>m).filter(m=>paid(m,me.id)).map(m=>`<div class="item"><div class="ic ok">✓</div><div class="grow"><b>${monthName(m)}</b><span class="mut">Receipt IBN-${monthDate(m).getFullYear()}${String(m+1).padStart(2,'0')}-${String(me.no).padStart(2,'0')}</span></div><b class="num">${inr(PLAN.monthly)}</b></div>`).join('')||'<p class="mut" style="text-align:center;padding:16px">No payments yet</p>'}</div>`;
+}
+function Draws(){
+  const w=wonAt(me.id);
+  return hdr('Draws &amp; results')+`<div class="card"><div class="row between"><b>How draws work</b></div><p class="mut" style="margin-top:6px">Draws are on the ${PLAN.dates.map(ord).join(' and ')} of every month at ${fmtT(evDate(0))}. ${PLAN.perDraw} members win each draw and get ${inr(payout)} each. Winners leave the pot, so everyone wins once in ${PLAN.months} months.</p></div>
+  <div class="card"><div class="tl">${Array.from({length:EV},(_,k)=>{const dr=DRAWS[k],dt=evDate(k),mine=k===w;
+    const head=k%PLAN.dates.length===0?`<div class="mh">${monthName(Math.floor(k/PLAN.dates.length))}</div>`:'';
+    return head+`<div class="t ${mine?'me':dr?'done':k===DRAWS.length?'next':''}"><div class="row between"><b>${g(k)}</b><span class="mut">${fmtD(dt)}</span></div>${dr?`<div class="mut">🏆 ${dr.map(id=>esc(byId(id).name)+(id===me.id?' (you)':'')).join(' · ')}</div>`:k===DRAWS.length?`<div class="mut" style="color:#b2401f">Next · ${fmtT(dt)}</div>`:''}</div>`}).join('')}</div></div>`;
+}
+function Profile(){
+  return hdr('Profile')+`<div class="card"><div class="row"><div class="logo" style="width:54px;height:54px;font-size:15px;background:var(--cc);color:#b2401f;border-color:var(--cc)">${esc(me.name.split(' ').map(x=>x[0]).join(''))}</div><div class="grow"><b style="font-size:17px">${esc(me.name)}</b><span class="mut">Member #${me.no} · +91 ${me.phone}</span></div></div></div>
+  <div class="card list">
+  <div class="item"><div class="ic">💰</div><div class="grow"><b>${inr(PLAN.monthly)} / month</b><span class="mut">${PLAN.months} months · from ${monthName(0)}</span></div></div>
+  <div class="item"><div class="ic">📅</div><div class="grow"><b>Draws on ${PLAN.dates.map(ord).join(' & ')}</b><span class="mut">${PLAN.perDraw} winners per draw · ${inr(payout)} each</span></div></div>
+  <div class="item"><div class="ic">🔔</div><div class="grow"><b>WhatsApp reminders</b><span class="mut">Dues 3 days before · draw day before · results</span></div></div>
+  <div class="item" style="cursor:pointer" id="inst"><div class="ic">📲</div><div class="grow"><b>Install on phone</b><span class="mut">Add to home screen</span></div></div>
+  </div><button class="btn ghost full" id="out">Log out</button>
+  <p class="mut" style="text-align:center;margin-top:18px">Built by <a href="https://sbnapps.com" style="color:var(--m)">SBNApps</a></p>`;
+}
+
+/* ---------- router ---------- */
+function render(){clearInterval(timer);
+  if(!me){$('#nav').hidden=true;$('#app').innerHTML=Login();bindLogin();return}
+  $('#nav').hidden=false;const a=(location.hash.split('/')[1]||'');
+  $('#app').innerHTML=({payments:Payments,draws:Draws,profile:Profile}[a]||Home)();
+  document.querySelectorAll('nav.tabs a').forEach(x=>x.classList.toggle('on',x.dataset.t===a));
+  if(a==='profile'){$('#out').onclick=()=>{try{localStorage.removeItem('ibn_member')}catch(e){}me=null;phone='';render()};
+    $('#inst').onclick=()=>{if(window._bip)return window._bip.prompt();sheet(`<h3 style="margin-bottom:10px">Install</h3><p class="mut">Android (Chrome): ⋮ → <b>Add to Home screen</b><br><br>iPhone (Safari): Share → <b>Add to Home Screen</b></p><button class="btn full" style="margin-top:16px" data-close>OK</button>`)}}
+  const cd=$('#cd'),n=nextDate();if(cd&&n){const tick=()=>{const el=$('#cd');if(!el)return clearInterval(timer);const ms=Math.max(0,n-new Date());
+    el.innerHTML=[[Math.floor(ms/864e5),'days'],[Math.floor(ms/36e5)%24,'hrs'],[Math.floor(ms/6e4)%60,'min'],[Math.floor(ms/1e3)%60,'sec']].map(([v,l])=>`<div><b>${String(v).padStart(2,'0')}</b><span>${l}</span></div>`).join('')};tick();timer=setInterval(tick,1000)}
+}
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._bip=e});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
