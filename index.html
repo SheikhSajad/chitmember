@@ -145,14 +145,15 @@ async function load(){const t0=Date.now();const s=await Chit.rpc('chit_member_st
   const wasSpin=S&&S.live&&S.live.winners.length;S=s;
   if(S.live.winners.length>(wasSpin||0)&&location.hash.startsWith('#/live'))setTimeout(()=>{},0);
   return S}
-async function refresh(){if(!token||loading)return;loading=true;try{await load();connect();render()}catch(e){if(e.message==='SESSION_EXPIRED')logout(true)}finally{loading=false}}
+const sig=x=>x?JSON.stringify({...x,server_now:0}):'';
+async function refresh(){if(!token||loading)return;loading=true;try{const before=sig(S);await load();connect();if(sig(S)!==before&&!location.hash.startsWith('#/replay'))render()}catch(e){if(e.message==='SESSION_EXPIRED')logout(true)}finally{loading=false}}
 function logout(expired){try{localStorage.removeItem('ibn_m_token')}catch(e){}if(token)Chit.rpc('chit_logout',{p_token:token}).catch(()=>{});token=null;S=null;disconnect();if(expired)toast('Please log in again');render()}
 
 /* ---------- live channel + audio ---------- */
 let chan=null,listener=null,audioState='off',viewers=0;
 function connect(){if(chan||!S)return;
   chan=Chit.channel(P().live_channel,{presenceKey:S.me.id,presenceData:{who:'member',name:S.me.name},
-    onPoke:()=>refresh(),onSignal:s=>listener&&listener.handle(s),onPresence:st=>{viewers=Object.keys(st).length;const v=$('#viewers');if(v)v.textContent=viewers}});
+    onPoke:()=>refresh(),onSignal:s=>listener&&listener.handle(s),onPresence:st=>{viewers=Object.values(st).flat().filter(p=>p.who==='member').length;const v=$('#viewers');if(v)v.textContent=viewers}});
   listener=Chit.Listener(chan,$('#liveAudio'),st=>{audioState=st;const b=$('#aud');if(b)renderAudioBtn(b)});
 }
 function disconnect(){if(listener)listener.stop();if(chan)chan.close();chan=null;listener=null}
