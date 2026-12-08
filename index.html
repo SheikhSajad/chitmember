@@ -146,7 +146,7 @@ async function load(){const t0=Date.now();const s=await Chit.rpc('chit_member_st
   if(S.live.winners.length>(wasSpin||0)&&location.hash.startsWith('#/live'))setTimeout(()=>{},0);
   return S}
 const sig=x=>x?JSON.stringify({...x,server_now:0}):'';
-async function refresh(){if(!token||loading)return;loading=true;try{const before=sig(S);await load();connect();if(sig(S)!==before&&!location.hash.startsWith('#/replay'))render()}catch(e){if(e.message==='SESSION_EXPIRED')logout(true)}finally{loading=false}}
+async function refresh(){if(!token||loading)return;loading=true;try{const before=sig(S);await load();connect();if(!before||(sig(S)!==before&&!location.hash.startsWith('#/replay')))render()}catch(e){if(e.message==='SESSION_EXPIRED')logout(true)}finally{loading=false}}
 function logout(expired){try{localStorage.removeItem('ibn_m_token')}catch(e){}if(token)Chit.rpc('chit_logout',{p_token:token}).catch(()=>{});token=null;S=null;disconnect();if(expired)toast('Please log in again');render()}
 
 /* ---------- live channel + audio ---------- */
