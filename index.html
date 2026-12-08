@@ -89,6 +89,8 @@ nav.tabs a.on{color:var(--m)}nav.tabs a.on i{background:#e6e7fb}
 .drum-in .nm{font:700 20px 'Space Grotesk',system-ui,sans-serif;line-height:1.15}
 .win{display:flex;align-items:center;gap:10px;background:#fff3ef;border:1px solid #ffd2c4;border-radius:14px;padding:10px 12px;margin-top:8px;animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{from{transform:scale(.5);opacity:0}}
+.chitsw{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--ln);background:var(--sf);border-radius:14px;padding:10px 12px;margin:-2px 0 12px;font:700 14px 'Plus Jakarta Sans',system-ui,sans-serif;color:var(--tx);cursor:pointer;text-align:left}.chitsw span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chitsw i{font-style:normal;color:var(--mut);font-size:12px;font-weight:600}
+.chitrow{width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}.chitrow.on{background:#f4f5ff;border-radius:12px;padding-left:8px;padding-right:8px}
 .livedot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b30;margin-right:6px;animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.25}}
 .livecard{background:linear-gradient(140deg,#c4234b,#ff5a5f);color:#fff;border:0;text-decoration:none;display:block}
@@ -133,7 +135,8 @@ function confetti(){const c=['#ff7a59','#2b2f8f','#1f7a8c','#ffd2c4','#4549c4'];
 /* ---------- session + state ---------- */
 let token=null;try{token=localStorage.getItem('ibn_m_token')}catch(e){}
 let S=null,step='phone',phone='',loading=false;
-const P=()=>S.plan;
+let MCID=null;try{MCID=localStorage.getItem('ibn_m_chit')}catch(e){}
+const P=()=>S.chit;
 const EV=()=>P().months*P().dates.length;
 const payout=()=>P().monthly*S.member_count/(P().dates.length*P().per_draw);
 const startD=()=>{const[y,m]=P().start_month.split('-').map(Number);return {y,m:m-1}};
@@ -146,23 +149,23 @@ const paid=m=>S.paid.includes(m);
 const myWin=()=>S.draws.find(d=>d.winners.some(w=>w.id===S.me.id));
 const isLive=()=>S.live&&S.live.phase!=='idle';
 
-async function load(){const t0=Date.now();const s=await Chit.rpc('chit_member_state',{p_token:token});Chit.syncTime(s.server_now,t0,Date.now());
+async function load(){const t0=Date.now();const s=await Chit.rpc('chit_member_state',{p_token:token,p_chit:MCID||null});MCID=s.chit.id;try{localStorage.setItem('ibn_m_chit',MCID)}catch(e){}Chit.syncTime(s.server_now,t0,Date.now());
   const wasSpin=S&&S.live&&S.live.winners.length;S=s;
-  if(S.live.winners.length>(wasSpin||0)&&location.hash.startsWith('#/live'))setTimeout(()=>{},0);
   return S}
 const sig=x=>x?JSON.stringify({...x,server_now:0}):'';
 async function refresh(){if(!token||loading)return;loading=true;try{const before=sig(S);await load();connect();if(!before||(sig(S)!==before&&!location.hash.startsWith('#/replay')))render()}catch(e){if(e.message==='SESSION_EXPIRED')logout(true)}finally{loading=false}}
-function logout(expired){try{localStorage.removeItem('ibn_m_token')}catch(e){}if(token)Chit.rpc('chit_logout',{p_token:token}).catch(()=>{});token=null;S=null;disconnect();if(expired)toast('Please log in again');render()}
+function logout(expired){try{localStorage.removeItem('ibn_m_token');localStorage.removeItem('ibn_m_chit')}catch(e){}MCID=null;if(token)Chit.rpc('chit_logout',{p_token:token}).catch(()=>{});token=null;S=null;disconnect();if(expired)toast('Please log in again');render()}
 
 /* ---------- live channel + audio ---------- */
 let chan=null,listener=null,audioState='off',viewers=0;
-function connect(){if(chan||!S)return;
+let chanName='';
+function connect(){if(!S)return;if(chan&&chanName===P().live_channel)return;if(chan)disconnect();chanName=P().live_channel;
   chan=Chit.channel(P().live_channel,{presenceKey:S.me.id,presenceData:{who:'member',name:S.me.name},
     onPoke:()=>refresh(),onSignal:s=>listener&&listener.handle(s),onPresence:st=>{viewers=Object.values(st).flat().filter(p=>p.who==='member').length;const v=$('#viewers');if(v)v.textContent=viewers}});
   listener=Chit.Listener(chan,$('#liveAudio'),st=>{audioState=st;const b=$('#aud');if(b)renderAudioBtn(b)});
 }
 function disconnect(){if(listener)listener.stop();if(chan)chan.close();chan=null;listener=null}
-setInterval(()=>{if(token&&S&&document.visibilityState==='visible'){const near=nextK()!==null&&Math.abs(evDate(nextK())-Chit.now())<36e5;if(isLive()||near||Math.random()<.34)refresh()}},10000);
+setInterval(()=>{if(token&&S&&document.visibilityState==='visible'){const near=nextK()!==null&&Math.abs(evDate(nextK())-Chit.now())<36e5;const otherLive=(S.my_chits||[]).some(c=>c.live!=='idle');if(isLive()||near||otherLive||Math.random()<.34)refresh()}},10000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
 
 /* ---------- login ---------- */
@@ -281,7 +284,12 @@ function bindKyc(){
 }
 
 /* ---------- screens ---------- */
-const hdr=t=>`<div class="top"><div class="logo">IBN</div><h1>${t}</h1></div>`;
+const hdr=t=>`<div class="top"><div class="logo">IBN</div><h1>${t}</h1></div>`+(S&&S.chit?`<button type="button" class="chitsw" onclick="openMyChits()">📁 <span>${esc(S.chit.name)}</span><i>${(S.my_chits||[]).length>1?S.my_chits.length+' chits ▾':'My chit'}</i></button>`:'');
+function openMyChits(){const L=S.my_chits||[];
+  sheet(`<h3>My chits</h3><p class="mut" style="margin:-4px 0 8px">${L.length>1?'You are a member of '+L.length+' chits. Tap one to open it.':'You are a member of 1 chit.'}</p><div class="list">${L.map(c=>`<button type="button" class="item chitrow ${c.id===S.chit.id?'on':''}" data-cid="${c.id}"><div class="ic">${c.live!=='idle'?'<span class="livedot" style="margin:0"></span>':'📁'}</div><div class="grow"><b>${esc(c.name)}</b><span class="mut">${inr(c.monthly)}/month · ${c.members} members${c.live!=='idle'?' · 🔴 live now':''}</span></div>${c.id===S.chit.id?'<span class="chip c">Open</span>':''}</button>`).join('')}</div><button class="btn ghost full" style="margin-top:12px" data-close>Close</button>`);
+  document.querySelectorAll('.sheet [data-cid]').forEach(b=>b.onclick=()=>{document.querySelector('.sheet-bg').remove();switchChit(b.dataset.cid)})}
+function switchChit(id,hash){if(id===MCID)return;MCID=id;try{localStorage.setItem('ibn_m_chit',id)}catch(e){}S=null;if(hash)location.hash=hash;render()}
+window.openMyChits=openMyChits;window.switchChit=switchChit;
 function upiLink(m){return `upi://pay?pa=${encodeURIComponent(P().upi_id||'')}&pn=${encodeURIComponent('IBN Chit Fund')}&am=${P().monthly}&cu=INR&tn=${encodeURIComponent('IBN '+monthName(m)+' #'+S.me.no)}`}
 function payBox(m){return `<a class="btn c full" href="${upiLink(m)}" id="upi">Pay ${inr(P().monthly)} by UPI</a><p class="mut" style="text-align:center;margin-top:8px">Opens GPay / PhonePe / Paytm · UPI ID ${esc(P().upi_id)}</p>`}
 const cd=ms=>{ms=Math.max(0,ms);return [[Math.floor(ms/864e5),'days'],[Math.floor(ms/36e5)%24,'hrs'],[Math.floor(ms/6e4)%60,'min'],[Math.floor(ms/1e3)%60,'sec']].map(([v,l])=>`<div><b>${String(v).padStart(2,'0')}</b><span>${l}</span></div>`).join('')};
@@ -290,6 +298,7 @@ function Home(){
   const winners=S.draws.reduce((a,x)=>a+x.winners.length,0);
   const kyc=S.me.kyc_status;
   return hdr('Hi, '+esc(S.me.name.split(' ')[0]))+Chit.install.banner('member','IBN Member')+
+  (S.my_chits||[]).filter(c=>c.live!=='idle'&&c.id!==S.chit.id).map(c=>`<a class="card livecard" href="#/live" onclick="event.preventDefault();switchChit('${c.id}','#/live')"><div class="row between"><b><span class="livedot"></span>LIVE now · ${esc(c.name)}</b><span class="chip w">Join ›</span></div><p style="margin-top:6px;font-size:14px;opacity:.95">A draw is happening in your other chit. Tap to watch.</p></a>`).join('')+
   (isLive()?`<a class="card livecard" href="#/live"><div class="row between"><b><span class="livedot"></span>LIVE draw now</b><span class="chip w">Join ›</span></div><p style="margin-top:6px;font-size:14px;opacity:.95">Draw ${S.live.k+1} is happening${S.live.audio_on?' — the organiser is speaking live':''}. Tap to watch.</p></a>`:'')+
   (kyc==='pending'?`<div class="card row" style="background:var(--cc);border-color:#ffd2c4"><div class="ic c">🪪</div><div class="grow"><b>Aadhaar under verification</b><span class="mut">${esc(S.me.kyc_masked||'')} · the organiser will confirm soon</span></div></div>`:'')+
   `<div class="card" style="border-color:${p?'#bfe3ea':'#f6c9c4'}"><div class="row between"><span class="mut" style="font-weight:700">${monthName(m)} contribution</span><span class="chip ${p?'ok':'bad'}">${p?'✓ Paid':'Due'}</span></div>
@@ -368,9 +377,10 @@ function bindReplay(k){
 }
 function Profile(){
   const k=S.me.kyc_status;
-  return hdr('Profile')+`<div class="card"><div class="row"><div class="logo" style="width:54px;height:54px;font-size:15px;background:var(--cc);color:#b2401f;border-color:var(--cc)">${esc(ini(S.me.name))}</div><div class="grow"><b style="font-size:17px">${esc(S.me.name)}</b><span class="mut">Member #${S.me.no} · +91 ${S.me.phone}</span></div></div></div>
+  return hdr('Profile')+`<div class="card"><div class="row"><div class="logo" style="width:54px;height:54px;font-size:15px;background:var(--cc);color:#b2401f;border-color:var(--cc)">${esc(ini(S.me.name))}</div><div class="grow"><b style="font-size:17px">${esc(S.me.name)}</b><span class="mut">Member #${S.me.no} in ${esc(P().name)} · +91 ${S.me.phone}</span></div></div></div>
   <div class="card list">
   <div class="item"><div class="ic">🪪</div><div class="grow"><b>Aadhaar ${esc(S.me.kyc_masked||'')}</b><span class="mut">${k==='verified'?(S.me.kyc_method==='qr'?'Verified by UIDAI QR':'Verified by organiser'):'Submitted · waiting for the organiser'}</span></div><span class="chip ${k==='verified'?'ok':'c'}">${k==='verified'?'Verified':'Pending'}</span></div>
+  ${(S.my_chits||[]).length>1?`<button type="button" class="item" onclick="openMyChits()" style="width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="ic">📁</div><div class="grow"><b>My chits (${S.my_chits.length})</b><span class="mut">${S.my_chits.map(c=>esc(c.name)).join(' · ')}</span></div></button>`:''}
   <div class="item"><div class="ic">💰</div><div class="grow"><b>${inr(P().monthly)} / month</b><span class="mut">${P().months} months · from ${monthName(0)}</span></div></div>
   <div class="item"><div class="ic">📅</div><div class="grow"><b>Draws on the ${P().dates.map(ord).join(' & ')}</b><span class="mut">${P().per_draw} winners per draw · ${inr(payout())} each · live in the app</span></div></div>
   <button type="button" class="item" onclick="Chit.install.open('IBN Member')" style="width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="ic">📲</div><div class="grow"><b>Install on phone</b><span class="mut">Add to home screen</span></div></button>
