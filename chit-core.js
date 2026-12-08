@@ -147,9 +147,10 @@ window.Chit = (() => {
       return `<div class="card inst-banner" style="display:flex;gap:12px;align-items:center;padding:12px 14px;background:#fff;border-color:#d9dbf3">
         <img src="apple-touch-icon.png" alt="" width="44" height="44" style="border-radius:11px;flex-shrink:0">
         <div style="flex:1;min-width:0"><b style="display:block;font-size:14px">Add ${title} to your Home Screen</b><span style="font-size:12px;color:var(--mut)">Opens like an app — one tap, full screen</span></div>
-        <button class="btn sm" data-install="${title}" style="flex-shrink:0">${isIOS() ? 'How' : 'Install'}</button>
-        <button data-install-x="${key}" aria-label="Dismiss" style="border:0;background:none;font-size:20px;color:var(--mut);cursor:pointer;padding:4px">×</button></div>`;
+        <button type="button" class="btn sm" data-install="${title}" onclick="Chit.install.open('${title}')" style="flex-shrink:0">${isIOS() ? 'How' : 'Install'}</button>
+        <button type="button" data-install-x="${key}" onclick="Chit.install.dismiss(this,'${key}')" aria-label="Dismiss" style="border:0;background:none;font-size:20px;color:var(--mut);cursor:pointer;padding:4px">×</button></div>`;
     },
+    dismiss(el, key) { try { localStorage.setItem(dismissedKey(key), Date.now()); } catch (e) { } const b = el.closest('.inst-banner'); if (b) b.remove(); },
     open(title) {
       if (isStandalone()) { alertSheet(`<h3>Already installed ✓</h3><p class="mut">You're using ${title} from your Home Screen.</p>`); return; }
       if (!isIOS() && bip) { bip.prompt(); bip.userChoice.finally(() => { bip = null; }); return; }
@@ -173,10 +174,6 @@ window.Chit = (() => {
     const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg.innerHTML = `<div class="sheet">${html}</div>`;
     bg.onclick = e => { if (e.target === bg || e.target.closest('[data-close]')) bg.remove(); }; document.body.appendChild(bg);
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-install]'); if (b) { e.preventDefault(); install.open(b.dataset.install); return; }
-    const x = e.target.closest('[data-install-x]'); if (x) { try { localStorage.setItem(dismissedKey(x.dataset.installX), Date.now()); } catch (er) { } x.closest('.inst-banner').remove(); }
-  });
   const ERR = {
     OFFLINE: 'No internet connection — please try again.', SESSION_EXPIRED: 'Your session ended — please log in again.', BAD_PIN: 'Wrong PIN.', NOT_REGISTERED: 'This number is not registered with IBN Chit Fund.',
     LOCKED: 'Too many wrong PINs — try again in 15 minutes.', BAD_LOGIN: 'Wrong email or password.', PHONE_EXISTS: 'Another member already has this phone number.', BAD_PHONE: 'Enter a 10-digit mobile number.',

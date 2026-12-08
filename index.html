@@ -373,7 +373,7 @@ function Profile(){
   <div class="item"><div class="ic">🪪</div><div class="grow"><b>Aadhaar ${esc(S.me.kyc_masked||'')}</b><span class="mut">${k==='verified'?(S.me.kyc_method==='qr'?'Verified by UIDAI QR':'Verified by organiser'):'Submitted · waiting for the organiser'}</span></div><span class="chip ${k==='verified'?'ok':'c'}">${k==='verified'?'Verified':'Pending'}</span></div>
   <div class="item"><div class="ic">💰</div><div class="grow"><b>${inr(P().monthly)} / month</b><span class="mut">${P().months} months · from ${monthName(0)}</span></div></div>
   <div class="item"><div class="ic">📅</div><div class="grow"><b>Draws on the ${P().dates.map(ord).join(' & ')}</b><span class="mut">${P().per_draw} winners per draw · ${inr(payout())} each · live in the app</span></div></div>
-  <div class="item" style="cursor:pointer" data-install="IBN Member"><div class="ic">📲</div><div class="grow"><b>Install on phone</b><span class="mut">Add to home screen</span></div></div>
+  <button type="button" class="item" onclick="Chit.install.open('IBN Member')" style="width:100%;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="ic">📲</div><div class="grow"><b>Install on phone</b><span class="mut">Add to home screen</span></div></button>
   </div><button class="btn ghost full" id="out">Log out</button>
   <p class="mut" style="text-align:center;margin-top:18px">Built by <a href="https://sbnapps.com" style="color:var(--m)">SBNApps</a></p>`;
 }
