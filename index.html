@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>IBN Chit — Member</title>
 <meta name="theme-color" content="#2b2f8f">
-<meta name="description" content="IBN Chit Fund member app — see your dues, next draw, results and pay by UPI.">
+<meta name="description" content="IBN Chit Fund member app — your dues, live draws, results and replays.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -77,34 +77,42 @@ nav.tabs a.on{color:var(--m)}nav.tabs a.on i{background:#e6e7fb}
 .steps{display:flex;gap:6px;margin:4px 0 16px}.steps i{flex:1;height:5px;border-radius:9px;background:var(--ln)}.steps i.on{background:var(--c)}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--mut);margin-top:14px}.chk input{width:20px;height:20px;margin-top:1px;accent-color:var(--m);flex-shrink:0}
 .err{color:var(--bad);font-size:12px;margin-top:6px;min-height:16px}
+.drum{width:220px;height:220px;margin:14px auto;border-radius:50%;background:conic-gradient(var(--m),var(--c),var(--m2),#ffd2c4,var(--m));display:grid;place-items:center}
+.drum.spin{animation:rot .6s linear infinite}.drum.spin .drum-in{animation:rot .6s linear infinite reverse}
+@keyframes rot{to{transform:rotate(360deg)}}
+.drum-in{width:184px;height:184px;border-radius:50%;background:var(--sf);display:grid;place-items:center;text-align:center;padding:16px}
+.drum-in .nm{font:700 20px 'Space Grotesk',system-ui,sans-serif;line-height:1.15}
+.win{display:flex;align-items:center;gap:10px;background:#fff3ef;border:1px solid #ffd2c4;border-radius:14px;padding:10px 12px;margin-top:8px;animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.5);opacity:0}}
+.livedot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b30;margin-right:6px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.livecard{background:linear-gradient(140deg,#c4234b,#ff5a5f);color:#fff;border:0;text-decoration:none;display:block}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex-shrink:0;font-size:13px;background:var(--cc);color:#b2401f}
+.confetti{position:fixed;top:-10px;width:9px;height:14px;z-index:40;animation:fall linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+.spinner{width:28px;height:28px;border:3px solid var(--ln);border-top-color:var(--m);border-radius:50%;animation:rot 1s linear infinite;margin:40px auto}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
+
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><div class="spinner"></div></div>
+<audio id="liveAudio" autoplay playsinline></audio>
+<audio id="replayAudio" playsinline preload="auto"></audio>
+<nav class="tabs" id="nav" hidden><div>
+<a href="#/" data-t=""><i>🏠</i>Home</a>
+<a href="#/live" data-t="live"><i>🔴</i>Live draw</a>
+<a href="#/payments" data-t="payments"><i>💳</i>Payments</a>
+<a href="#/draws" data-t="draws"><i>🎯</i>Results</a>
+<a href="#/profile" data-t="profile"><i>👤</i>Profile</a>
+</div></nav>
+<script src="lib/supabase.js"></script>
 <script src="lib/pako_inflate.min.js"></script>
 <script src="lib/zxing.min.js"></script>
 <script src="aadhaar-qr.js"></script>
-<nav class="tabs" id="nav" hidden><div>
-<a href="#/" data-t=""><i>🏠</i>Home</a>
-<a href="#/payments" data-t="payments"><i>💳</i>Payments</a>
-<a href="#/draws" data-t="draws"><i>🎯</i>Draws</a>
-<a href="#/profile" data-t="profile"><i>👤</i>Profile</a>
-</div></nav>
+<script src="chit-core.js"></script>
 <script>
 {
-/* ---------- config (demo) ---------- */
-const UPI_ID='ibnchitfund@upi';               // replace with the real UPI ID
-const ORGANISER='919906000000';               // organiser WhatsApp, with country code
-const PLAN={months:12,monthly:5000,dates:[5,20],perDraw:2,drawTime:'17:00',start:new Date(2027,0,1),dueDay:5};
-
-/* ---------- demo data: mirrors the admin app's 48 sample members ---------- */
-const first=['Mohammad','Abdul','Ghulam','Bashir','Nazir','Mushtaq','Showkat','Tariq','Fayaz','Imtiyaz','Rouf','Gulzar','Shabir','Aijaz','Javid','Riyaz','Mudasir','Irfan','Sajad','Bilal','Aamir','Danish','Faisal','Junaid'];
-const last=['Bhat','Mir','Dar','Lone','Wani','Sofi','Khan','Malik','Shah','Rather','Ganie','Sheikh'];
-const MEMBERS=Array.from({length:48},(_,i)=>({id:'m'+i,no:i+1,name:first[i%24]+' '+last[(i*7+Math.floor(i/24))%12],phone:'99'+String(10000000+i*1371137).slice(-8)}));
-const PAID={0:new Set(MEMBERS.filter((_,i)=>i%5!==2).map(m=>m.id))};
-const DRAWS=[];                                  // filled by the organiser app once live
-
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
@@ -112,70 +120,88 @@ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','De
 const ord=n=>n+(n%10==1&&n!=11?'st':n%10==2&&n!=12?'nd':n%10==3&&n!=13?'rd':'th');
 const fmtD=d=>d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
 const fmtT=d=>d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
-const EV=PLAN.months*PLAN.dates.length;
-const payout=PLAN.monthly*MEMBERS.length/(PLAN.dates.length*PLAN.perDraw);
-const evDate=k=>{const[h,mi]=PLAN.drawTime.split(':');return new Date(PLAN.start.getFullYear(),PLAN.start.getMonth()+Math.floor(k/PLAN.dates.length),PLAN.dates[k%PLAN.dates.length],+h,+mi)};
-const monthDate=m=>new Date(PLAN.start.getFullYear(),PLAN.start.getMonth()+m,1);
-const monthName=m=>{const d=monthDate(m);return MON[d.getMonth()]+' '+d.getFullYear()};
-const curMonth=()=>Math.min(Math.floor(DRAWS.length/PLAN.dates.length),PLAN.months-1);
-const nextDate=()=>DRAWS.length<EV?evDate(DRAWS.length):null;
-const paid=(m,id)=>!!PAID[m]?.has(id);
-const wonAt=id=>DRAWS.findIndex(d=>d.includes(id));
-const byId=id=>MEMBERS.find(m=>m.id===id);
-function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2400)}
+const ini=n=>String(n).trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 function sheet(h){const bg=document.createElement('div');bg.className='sheet-bg';bg.innerHTML=`<div class="sheet">${h}</div>`;bg.onclick=e=>{if(e.target===bg||e.target.dataset.close!==undefined)bg.remove()};document.body.appendChild(bg)}
+function confetti(){const c=['#ff7a59','#2b2f8f','#1f7a8c','#ffd2c4','#4549c4'];for(let i=0;i<60;i++){const e=document.createElement('div');e.className='confetti';e.style.left=Math.random()*100+'vw';e.style.background=c[i%5];e.style.animationDuration=(1.6+Math.random()*1.6)+'s';document.body.appendChild(e);setTimeout(()=>e.remove(),3400)}}
 
-let me=null;try{me=byId(localStorage.getItem('ibn_member'))}catch(e){}
-let step='phone',phone='',timer;
-let KYC={m0:{status:'verified',masked:'XXXX XXXX 4821',at:'2026-12-01T10:00:00Z'}};try{Object.assign(KYC,JSON.parse(localStorage.getItem('ibn_kyc')||'{}'))}catch(e){}
-const saveKyc=()=>{try{localStorage.setItem('ibn_kyc',JSON.stringify(KYC))}catch(e){}};
-const kyc=()=>KYC[me.id];
-let draft={front:null,back:null,num:''};
-/* Verhoeff checksum used by UIDAI for Aadhaar numbers */
-const vD=[[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
-const vP=[[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
-const aadhaarOk=n=>{if(!/^[2-9]\d{11}$/.test(n))return false;let c=0;[...n].reverse().forEach((d,i)=>{c=vD[c][vP[i%8][+d]]});return c===0};
-const maskA=n=>'XXXX XXXX '+n.slice(-4);
-function shrink(file){return new Promise((res,rej)=>{if(!/^image\//.test(file.type))return rej('Please choose a photo (JPG or PNG)');
-  const img=new Image();img.onload=()=>{const k=Math.min(1,900/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
-  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);res(c.toDataURL('image/jpeg',.7))};img.onerror=()=>rej('Could not read this photo');img.src=URL.createObjectURL(file)})}
+/* ---------- session + state ---------- */
+let token=null;try{token=localStorage.getItem('ibn_m_token')}catch(e){}
+let S=null,step='phone',phone='',loading=false;
+const P=()=>S.plan;
+const EV=()=>P().months*P().dates.length;
+const payout=()=>P().monthly*S.member_count/(P().dates.length*P().per_draw);
+const startD=()=>{const[y,m]=P().start_month.split('-').map(Number);return {y,m:m-1}};
+const evDate=k=>{const s=startD(),[h,mi]=P().draw_time.split(':').map(Number);return new Date(s.y,s.m+Math.floor(k/P().dates.length),P().dates[k%P().dates.length],h,mi)};
+const monthDate=m=>{const s=startD();return new Date(s.y,s.m+m,1)};
+const monthName=m=>{const d=monthDate(m);return MON[d.getMonth()]+' '+d.getFullYear()};
+const curMonth=()=>Math.min(Math.floor(S.draws.length/P().dates.length),P().months-1);
+const nextK=()=>S.draws.length<EV()?S.draws.length:null;
+const paid=m=>S.paid.includes(m);
+const myWin=()=>S.draws.find(d=>d.winners.some(w=>w.id===S.me.id));
+const isLive=()=>S.live&&S.live.phase!=='idle';
+
+async function load(){const t0=Date.now();const s=await Chit.rpc('chit_member_state',{p_token:token});Chit.syncTime(s.server_now,t0,Date.now());
+  const wasSpin=S&&S.live&&S.live.winners.length;S=s;
+  if(S.live.winners.length>(wasSpin||0)&&location.hash.startsWith('#/live'))setTimeout(()=>{},0);
+  return S}
+async function refresh(){if(!token||loading)return;loading=true;try{await load();connect();render()}catch(e){if(e.message==='SESSION_EXPIRED')logout(true)}finally{loading=false}}
+function logout(expired){try{localStorage.removeItem('ibn_m_token')}catch(e){}if(token)Chit.rpc('chit_logout',{p_token:token}).catch(()=>{});token=null;S=null;disconnect();if(expired)toast('Please log in again');render()}
+
+/* ---------- live channel + audio ---------- */
+let chan=null,listener=null,audioState='off',viewers=0;
+function connect(){if(chan||!S)return;
+  chan=Chit.channel(P().live_channel,{presenceKey:S.me.id,presenceData:{who:'member',name:S.me.name},
+    onPoke:()=>refresh(),onSignal:s=>listener&&listener.handle(s),onPresence:st=>{viewers=Object.keys(st).length;const v=$('#viewers');if(v)v.textContent=viewers}});
+  listener=Chit.Listener(chan,$('#liveAudio'),st=>{audioState=st;const b=$('#aud');if(b)renderAudioBtn(b)});
+}
+function disconnect(){if(listener)listener.stop();if(chan)chan.close();chan=null;listener=null}
+setInterval(()=>{if(token&&S&&document.visibilityState==='visible'){const near=nextK()!==null&&Math.abs(evDate(nextK())-Chit.now())<36e5;if(isLive()||near||Math.random()<.34)refresh()}},10000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
 
 /* ---------- login ---------- */
 function Login(){
-  if(step==='phone')return `<div class="login"><div style="text-align:center;margin-bottom:28px"><div class="logo" style="width:72px;height:72px;font-size:18px;margin:0 auto 14px">IBN</div>
+  if(step==='phone')return `<div class="login"><div style="text-align:center;margin-bottom:26px"><div class="logo" style="width:72px;height:72px;font-size:18px;margin:0 auto 14px">IBN</div>
   <h1 style="font-size:24px;font-weight:800">IBN Chit Fund</h1><p class="mut" style="margin-top:6px">Member login</p></div>
-  <label class="mut" for="ph" style="font-weight:700;display:block;margin-bottom:6px">Your registered mobile number</label>
+  <label class="mut" for="ph" style="font-weight:700;display:block;margin-bottom:6px">Registered mobile number</label>
   <div class="row" style="gap:8px"><span class="in" style="width:auto;color:var(--mut)">+91</span><input class="in" id="ph" inputmode="numeric" maxlength="10" placeholder="10-digit number" value="${esc(phone)}" autocomplete="tel"></div>
-  <button class="btn full" style="margin-top:14px" id="send">Get OTP on WhatsApp</button>
-  <div class="card" style="margin-top:22px"><b style="font-size:13px">Demo — tap a sample member</b><div class="list" style="margin-top:4px">${[0,7,13,30].map(i=>MEMBERS[i]).map(m=>`<div class="item" style="cursor:pointer" data-ph="${m.phone}"><div class="grow"><b>${esc(m.name)}</b><span class="mut">+91 ${m.phone}</span></div><span class="chip">Use</span></div>`).join('')}</div></div></div>`;
+  <button class="btn full" style="margin-top:14px" id="next">Continue</button>
+  <div class="card" style="margin-top:22px"><b style="font-size:13px">Demo members — PIN 1234</b><div class="list" style="margin-top:4px">${[['Mohammad Bhat','9910000000'],['Tariq Mir','9919597959'],['Showkat Malik','9951134110']].map(([n,p])=>`<div class="item" style="cursor:pointer" data-ph="${p}"><div class="grow"><b>${n}</b><span class="mut">+91 ${p}</span></div><span class="chip">Use</span></div>`).join('')}</div></div></div>`;
   return `<div class="login"><button class="btn ghost sm" style="align-self:flex-start;margin-bottom:24px" id="bk">← Change number</button>
-  <h1 style="font-size:22px;font-weight:800">Enter OTP</h1><p class="mut" style="margin:6px 0 20px">Sent on WhatsApp to +91 ${esc(phone)}</p>
-  <div class="otp">${[0,1,2,3].map(i=>`<input class="in" inputmode="numeric" maxlength="1" data-i="${i}" aria-label="Digit ${i+1}">`).join('')}</div>
-  <button class="btn full" style="margin-top:20px" id="ver">Verify &amp; continue</button>
-  <p class="demo" style="margin-top:18px">Demo OTP: <b>1234</b></p></div>`;
+  <h1 style="font-size:22px;font-weight:800">Enter your PIN</h1><p class="mut" style="margin:6px 0 20px">For +91 ${esc(phone)}. Your organiser gave you this PIN on WhatsApp.</p>
+  <div class="otp">${[0,1,2,3].map(i=>`<input class="in" type="password" inputmode="numeric" maxlength="1" data-i="${i}" aria-label="PIN digit ${i+1}">`).join('')}</div>
+  <div class="err" id="le" style="text-align:center"></div>
+  <button class="btn full" style="margin-top:12px" id="ver">Log in</button>
+  <p class="mut" style="text-align:center;margin-top:16px">Forgot your PIN? Ask the organiser to reset it.</p></div>`;
 }
 function bindLogin(){
-  if(step==='phone'){const go=()=>{phone=$('#ph').value.replace(/\D/g,'').slice(-10);if(phone.length!==10)return toast('Enter your 10-digit number');
-      if(!MEMBERS.some(m=>m.phone===phone))return toast('This number is not registered with IBN Chit Fund');step='otp';render()};
-    $('#send').onclick=go;$('#ph').onkeydown=e=>{if(e.key==='Enter')go()};
-    document.querySelectorAll('[data-ph]').forEach(el=>el.onclick=()=>{phone=el.dataset.ph;step='otp';render()});return}
+  if(step==='phone'){const go=()=>{phone=$('#ph').value.replace(/\D/g,'').slice(-10);if(phone.length!==10)return toast('Enter your 10-digit number');step='pin';render()};
+    $('#next').onclick=go;$('#ph').onkeydown=e=>{if(e.key==='Enter')go()};
+    document.querySelectorAll('[data-ph]').forEach(el=>el.onclick=()=>{phone=el.dataset.ph;step='pin';render()});return}
   const ins=[...document.querySelectorAll('.otp input')];ins[0].focus();
-  ins.forEach((x,i)=>{x.oninput=()=>{x.value=x.value.replace(/\D/g,'');if(x.value&&ins[i+1])ins[i+1].focus();if(ins.every(y=>y.value))verify()};x.onkeydown=e=>{if(e.key==='Backspace'&&!x.value&&ins[i-1])ins[i-1].focus()}});
-  const verify=()=>{if(ins.map(y=>y.value).join('')!=='1234'){toast('Wrong OTP — demo OTP is 1234');ins.forEach(y=>y.value='');ins[0].focus();return}
-    me=MEMBERS.find(m=>m.phone===phone);try{localStorage.setItem('ibn_member',me.id)}catch(e){}step='phone';location.hash='#/';render()};
-  $('#ver').onclick=verify;$('#bk').onclick=()=>{step='phone';render()};
+  const go=async()=>{const pin=ins.map(y=>y.value).join('');if(pin.length<4)return;$('#ver').disabled=true;$('#le').textContent='';
+    try{const r=await Chit.rpc('chit_member_login',{p_phone:phone,p_pin:pin});token=r.token;try{localStorage.setItem('ibn_m_token',token)}catch(e){}step='phone';await load();connect();location.hash='#/';render()}
+    catch(e){$('#le').textContent=Chit.errText(e);ins.forEach(y=>y.value='');ins[0].focus();$('#ver').disabled=false}};
+  ins.forEach((x,i)=>{x.oninput=()=>{x.value=x.value.replace(/\D/g,'');if(x.value&&ins[i+1])ins[i+1].focus();if(ins.every(y=>y.value))go()};x.onkeydown=e=>{if(e.key==='Backspace'&&!x.value&&ins[i-1])ins[i-1].focus()}});
+  $('#ver').onclick=go;$('#bk').onclick=()=>{step='phone';render()};
 }
 
 /* ---------- Aadhaar (KYC) ---------- */
-let kmode='qr',kres=null,kerr='';
-const ERR={OLD_QR:'This is an old Aadhaar QR without UIDAI\'s signature. Please download a fresh e-Aadhaar or use the Aadhaar app, then scan again.',NOT_AADHAAR:'That QR code isn\'t an Aadhaar Secure QR. Scan the large QR printed on your Aadhaar card or e-Aadhaar.',NO_QR:'Couldn\'t find a QR code in that picture. Try a sharper photo with the whole QR visible, or use the camera.',BAD_IMAGE:'Couldn\'t open that picture — please try another.',NO_CAMERA:'Camera isn\'t available here. Upload a photo or screenshot of the QR instead.'};
-const errMsg=e=>ERR[e?.message]||(e?.name==='NotAllowedError'?'Camera permission was denied. Allow camera access, or upload a photo of the QR instead.':'Something went wrong reading the QR. Please try again.');
+let kmode='qr',kres=null,kqr='',kerr='';
+let draft={front:null,back:null,num:''};
+const vD=[[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
+const vP=[[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
+const aadhaarOk=n=>{if(!/^[2-9]\d{11}$/.test(n))return false;let c=0;[...n].reverse().forEach((d,i)=>{c=vD[c][vP[i%8][+d]]});return c===0};
+function shrink(file){return new Promise((res,rej)=>{if(!/^image\//.test(file.type))return rej('Please choose a photo (JPG or PNG)');
+  const img=new Image();img.onload=()=>{const k=Math.min(1,1400/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>rej('Could not read this photo');img.src=URL.createObjectURL(file)})}
+const scanErr=e=>({NO_QR:'Couldn\'t find a QR code in that picture. Try a sharper photo with the whole QR visible, or use the camera.',BAD_IMAGE:'Couldn\'t open that picture — try another.',NO_CAMERA:'Camera isn\'t available here. Upload a photo or screenshot of the QR instead.'}[e?.message]||(e?.name==='NotAllowedError'?'Camera permission was denied. Allow camera access, or upload a photo of the QR.':Chit.errText(e)));
 const fmtDob=s=>{const m=String(s).match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})$/);return m?`${+m[1]} ${MON[+m[2]-1]} ${m[3]}`:s};
-const head=()=>`<div class="top"><div class="logo">IBN</div><h1>Complete registration</h1></div><div class="steps"><i class="on"></i><i class="on"></i><i class="${kmode==='result'?'on':''}"></i></div>`;
+const khead=()=>`<div class="top"><div class="logo">IBN</div><h1>Complete registration</h1></div><div class="steps"><i class="on"></i><i class="on"></i><i class="${kmode==='result'?'on':''}"></i></div>`;
 function Kyc(){
   if(kmode==='result'&&kres)return KycResult();
   if(kmode==='manual')return KycManual();
-  return head()+`<div class="card"><b>Verify with your Aadhaar QR</b><p class="mut" style="margin-top:4px">Hi ${esc(me.name.split(' ')[0])}, scan the QR code on your Aadhaar card, e-Aadhaar PDF or the Aadhaar app. We check UIDAI's digital signature, so you're verified instantly — no photos needed.</p></div>
+  return khead()+`<div class="card"><b>Verify with your Aadhaar QR</b><p class="mut" style="margin-top:4px">Hi ${esc(S.me.name.split(' ')[0])}, scan the QR on your Aadhaar card, e-Aadhaar PDF or the Aadhaar app. We check UIDAI's digital signature, so you're verified instantly.</p></div>
   <div class="card" style="text-align:center">
    <div id="camwrap" hidden style="position:relative;border-radius:16px;overflow:hidden;background:#000;margin-bottom:12px"><video id="cam" muted playsinline style="width:100%;display:block;max-height:360px;object-fit:cover"></video><div style="position:absolute;inset:12%;border:3px solid var(--c);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)"></div><span class="chip w" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.55)">Hold the QR inside the box</span></div>
    <div id="qrart" style="font-size:54px;line-height:1;margin:6px 0 10px">🪪</div>
@@ -186,15 +212,15 @@ function Kyc(){
   <p class="mut" style="text-align:center">QR not working? <a href="#" id="man" style="color:var(--m)">Upload card photos instead</a> · <a href="#" id="lo" style="color:var(--m)">Log out</a></p>`;
 }
 function KycResult(){
-  const r=kres,f=r.q.f,auto=r.genuine&&r.mobile!==false&&r.name;
+  const r=kres,f=r.f,auto=r.genuine&&r.mobile!==false&&r.name;
   const row=(ok,t,sub)=>`<div class="item"><div class="ic ${ok===true?'ok':ok===false?'bad':'c'}">${ok===true?'✓':ok===false?'✕':'!'}</div><div class="grow"><b>${t}</b>${sub?`<span class="mut">${sub}</span>`:''}</div></div>`;
-  return head()+(r.genuine?`<div class="card" style="background:var(--tc);border-color:transparent"><b style="color:var(--t)">✓ Genuine Aadhaar — signed by UIDAI</b></div>`:`<div class="card" style="background:var(--badc);border-color:transparent"><b style="color:var(--bad)">✕ UIDAI signature could not be confirmed</b><p class="mut" style="margin-top:4px">This QR may be altered, damaged or from a card we can't check. Please scan again or upload card photos.</p></div>`)+
-  `<div class="card"><div class="row" style="margin-bottom:6px"><div class="ic">🪪</div><div class="grow"><b style="font-size:17px">${esc(f.name)}</b><span class="mut">Aadhaar XXXX XXXX ${esc(r.q.last4)}</span></div></div>
+  return khead()+(r.genuine?`<div class="card" style="background:var(--tc);border-color:transparent"><b style="color:var(--t)">✓ Genuine Aadhaar — signed by UIDAI</b></div>`:`<div class="card" style="background:var(--badc);border-color:transparent"><b style="color:var(--bad)">✕ UIDAI signature could not be confirmed</b><p class="mut" style="margin-top:4px">This QR may be altered, damaged or from a card we can't check. Scan again or upload card photos.</p></div>`)+
+  `<div class="card"><div class="row" style="margin-bottom:6px"><div class="ic">🪪</div><div class="grow"><b style="font-size:17px">${esc(f.name)}</b><span class="mut">Aadhaar XXXX XXXX ${esc(r.last4)}</span></div></div>
   <div class="grid2" style="margin:8px 0 0"><div><span class="mut">Date of birth</span><b style="display:block">${esc(fmtDob(f.dob))}</b></div><div><span class="mut">Gender</span><b style="display:block">${esc({M:'Male',F:'Female',T:'Transgender'}[f.gender]||f.gender)}</b></div>
   <div><span class="mut">District</span><b style="display:block">${esc(f.district||'—')}</b></div><div><span class="mut">State</span><b style="display:block">${esc(f.state||'—')}</b></div></div></div>
   <div class="card list">${row(r.genuine,'UIDAI digital signature',r.genuine?'Card data is authentic and unaltered':'Not confirmed')}
-  ${row(r.mobile===true?true:r.mobile===false?false:null,'Mobile number',r.mobile===true?'Matches your registered +91 '+esc(me.phone):r.mobile===false?'Aadhaar is linked to a different mobile than +91 '+esc(me.phone):'No mobile linked on this Aadhaar')}
-  ${row(r.name?true:null,'Name',r.name?'Matches your IBN registration':'Differs from "'+esc(me.name)+'" — organiser will check')}</div>
+  ${row(r.mobile===true?true:r.mobile===false?false:null,'Mobile number',r.mobile===true?'Matches your registered +91 '+esc(S.me.phone):r.mobile===false?'Aadhaar is linked to a different mobile than +91 '+esc(S.me.phone):'No mobile linked on this Aadhaar')}
+  ${row(r.name?true:null,'Name',r.name?'Matches your IBN registration':'Differs from "'+esc(S.me.name)+'" — organiser will check')}</div>
   ${r.genuine?`<label class="chk"><input type="checkbox" id="cs"><span>I confirm this is my Aadhaar and consent to share these details with IBN Chit Fund only to verify my identity for this chit.</span></label>
   <button class="btn full" style="margin-top:14px" id="ok">${auto?'✓ Confirm & finish registration':'Submit for organiser check'}</button>
   ${auto?'':'<p class="mut" style="margin-top:8px;text-align:center">Your Aadhaar is genuine, but the mobile or name doesn\'t match your IBN record, so the organiser will confirm it.</p>'}`:''}
@@ -202,7 +228,7 @@ function KycResult(){
   <p class="mut" style="text-align:center;margin-top:10px">Your full Aadhaar number is never shown or saved.</p>`;
 }
 function KycManual(){
-  return head()+`<div class="card"><b>Upload Aadhaar photos</b><p class="mut" style="margin-top:4px">The organiser checks these by hand before your registration is confirmed. <a href="#" id="toqr" style="color:var(--m)">Use QR instead</a></p></div>
+  return khead()+`<div class="card"><b>Upload Aadhaar photos</b><p class="mut" style="margin-top:4px">The organiser checks these by hand. <a href="#" id="toqr" style="color:var(--m)">Use QR instead</a></p></div>
   <div class="card"><label class="mut" for="an" style="font-weight:700;display:block;margin-bottom:6px">Aadhaar number</label>
   <input class="in" id="an" inputmode="numeric" maxlength="14" placeholder="XXXX XXXX XXXX" value="${esc(draft.num.replace(/(\d{4})(?=\d)/g,'$1 '))}" autocomplete="off">
   <div class="err" id="ae"></div>
@@ -214,25 +240,24 @@ function KycManual(){
 }
 async function gotQR(text){
   kerr='';const qe=$('#qe');if(qe)qe.textContent='Checking with UIDAI keys…';
-  try{kres=await AadhaarQR.check(text,me);kmode='result'}catch(e){kerr=errMsg(e);kmode='qr'}
+  try{kres=await Chit.fn('kyc_qr',{token,qr:text});kqr=text;kmode='result'}catch(e){kerr=Chit.errText(e);kmode='qr'}
   render();
 }
 function bindKyc(){
-  const lo=$('#lo');if(lo)lo.onclick=e=>{e.preventDefault();AadhaarQR.stop();try{localStorage.removeItem('ibn_member')}catch(x){}me=null;kmode='qr';kres=null;render()};
+  const lo=$('#lo');if(lo)lo.onclick=e=>{e.preventDefault();AadhaarQR.stop();kmode='qr';kres=null;logout()};
   if(kmode==='qr'){
     $('#man').onclick=e=>{e.preventDefault();AadhaarQR.stop();kmode='manual';render()};
     $('#scan').onclick=async()=>{const b=$('#scan');if(b.dataset.on){AadhaarQR.stop();b.dataset.on='';b.textContent='📷 Scan Aadhaar QR';$('#camwrap').hidden=true;$('#qrart').hidden=false;return}
       $('#qe').textContent='';$('#camwrap').hidden=false;$('#qrart').hidden=true;b.dataset.on='1';b.textContent='Stop camera';
-      try{await AadhaarQR.scanCamera($('#cam'),t=>gotQR(t))}catch(e){AadhaarQR.stop();$('#camwrap').hidden=true;$('#qrart').hidden=false;b.dataset.on='';b.textContent='📷 Scan Aadhaar QR';$('#qe').textContent=errMsg(e)}};
-    $('#qimg').onchange=async e=>{const f=e.target.files[0];if(!f)return;AadhaarQR.stop();$('#qe').textContent='Reading QR…';try{gotQR(await AadhaarQR.scanImage(f))}catch(x){$('#qe').textContent=errMsg(x)}};
+      try{await AadhaarQR.scanCamera($('#cam'),t=>gotQR(t))}catch(e){AadhaarQR.stop();$('#camwrap').hidden=true;$('#qrart').hidden=false;b.dataset.on='';b.textContent='📷 Scan Aadhaar QR';$('#qe').textContent=scanErr(e)}};
+    $('#qimg').onchange=async e=>{const f=e.target.files[0];if(!f)return;AadhaarQR.stop();$('#qe').textContent='Reading QR…';try{gotQR(await AadhaarQR.scanImage(f))}catch(x){$('#qe').textContent=scanErr(x)}};
     return;
   }
   if(kmode==='result'){
     $('#again').onclick=()=>{kres=null;kmode='qr';render()};
-    const ok=$('#ok');if(ok)ok.onclick=()=>{if(!$('#cs').checked)return toast('Please tick the confirmation box');
-      const r=kres,auto=r.genuine&&r.mobile!==false&&r.name;
-      KYC[me.id]={status:auto?'verified':'pending',method:'qr',masked:'XXXX XXXX '+r.q.last4,qrName:r.q.f.name,dob:r.q.f.dob,gender:r.q.f.gender,district:r.q.f.district,state:r.q.f.state,mobileMatch:r.mobile,nameMatch:r.name,signer:r.signer,at:new Date().toISOString()};
-      saveKyc();kres=null;kmode='qr';toast(auto?'✓ Aadhaar verified — welcome to IBN Chit Fund':'Submitted — the organiser will confirm');location.hash='#/';render()};
+    const ok=$('#ok');if(ok)ok.onclick=async()=>{if(!$('#cs').checked)return toast('Please tick the confirmation box');ok.disabled=true;
+      try{const r=await Chit.fn('kyc_qr',{token,qr:kqr,confirm:true});kres=null;kqr='';kmode='qr';await load();toast(r.saved==='verified'?'✓ Aadhaar verified — welcome to IBN Chit Fund':'Submitted — the organiser will confirm');location.hash='#/';render()}
+      catch(e){ok.disabled=false;toast(Chit.errText(e))}};
     return;
   }
   $('#toqr').onclick=e=>{e.preventDefault();kmode='qr';render()};
@@ -240,82 +265,135 @@ function bindKyc(){
   document.querySelectorAll('[data-side]').forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
     if(f.size>15e6){$('#pe').textContent='Photo is too large (max 15 MB)';return}
     try{draft[inp.dataset.side]=await shrink(f);render()}catch(e){$('#pe').textContent=e}});
-  $('#sub').onclick=()=>{const n=draft.num;
+  $('#sub').onclick=async()=>{const n=draft.num,b=$('#sub');
     if(!aadhaarOk(n)){$('#ae').textContent=n.length<12?'Enter all 12 digits':'This is not a valid Aadhaar number — please check';an.focus();return}
     if(!draft.front||!draft.back){$('#pe').textContent='Add photos of both the front and the back';return}
     if(!$('#cs').checked)return toast('Please tick the consent box');
-    KYC[me.id]={status:'pending',method:'photo',masked:maskA(n),at:new Date().toISOString()};saveKyc();
-    draft={front:null,back:null,num:''};kmode='qr';toast('Aadhaar submitted ✓ — the organiser will verify it');location.hash='#/';render()};
+    b.disabled=true;b.textContent='Uploading…';
+    try{await Chit.fn('kyc_photos',{token,masked:'XXXX XXXX '+n.slice(-4),front:draft.front,back:draft.back});draft={front:null,back:null,num:''};kmode='qr';await load();toast('Aadhaar submitted ✓ — the organiser will verify it');location.hash='#/';render()}
+    catch(e){b.disabled=false;b.textContent='Submit for verification';toast(Chit.errText(e))}};
 }
-const kycBadge=()=>{const k=kyc();return !k?'<span class="chip bad">Aadhaar missing</span>':k.status==='verified'?'<span class="chip ok">Aadhaar verified</span>':'<span class="chip c">Aadhaar pending</span>'};
 
 /* ---------- screens ---------- */
 const hdr=t=>`<div class="top"><div class="logo">IBN</div><h1>${t}</h1></div>`;
-function upiLink(m){return `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent('IBN Chit Fund')}&am=${PLAN.monthly}&cu=INR&tn=${encodeURIComponent('IBN '+monthName(m)+' #'+me.no)}`}
-function payBox(m){return `<a class="btn c full" href="${upiLink(m)}" onclick="window._upi()">Pay ${inr(PLAN.monthly)} by UPI</a>
-  <p class="mut" style="text-align:center;margin-top:8px">Opens GPay / PhonePe / Paytm · UPI ID ${esc(UPI_ID)}</p>`}
-window._upi=()=>setTimeout(()=>toast('After paying, the organiser will confirm and your status turns Paid'),600);
-
+function upiLink(m){return `upi://pay?pa=${encodeURIComponent(P().upi_id||'')}&pn=${encodeURIComponent('IBN Chit Fund')}&am=${P().monthly}&cu=INR&tn=${encodeURIComponent('IBN '+monthName(m)+' #'+S.me.no)}`}
+function payBox(m){return `<a class="btn c full" href="${upiLink(m)}" id="upi">Pay ${inr(P().monthly)} by UPI</a><p class="mut" style="text-align:center;margin-top:8px">Opens GPay / PhonePe / Paytm · UPI ID ${esc(P().upi_id)}</p>`}
+const cd=ms=>{ms=Math.max(0,ms);return [[Math.floor(ms/864e5),'days'],[Math.floor(ms/36e5)%24,'hrs'],[Math.floor(ms/6e4)%60,'min'],[Math.floor(ms/1e3)%60,'sec']].map(([v,l])=>`<div><b>${String(v).padStart(2,'0')}</b><span>${l}</span></div>`).join('')};
 function Home(){
-  const m=curMonth(),d=nextDate(),p=paid(m,me.id),w=wonAt(me.id),dueBy=new Date(monthDate(m).getFullYear(),monthDate(m).getMonth(),PLAN.dueDay);
-  const winners=DRAWS.length*PLAN.perDraw;
-  return hdr('Hi, '+esc(me.name.split(' ')[0]))+`<div class="demo">Demo — sample data. Live data comes from the organiser.</div>
-  ${kyc()?.status==='pending'?`<div class="card row" style="background:var(--cc);border-color:#ffd2c4"><div class="ic c">🪪</div><div class="grow"><b>Aadhaar under verification</b><span class="mut">${esc(kyc().masked)} · the organiser will confirm soon</span></div></div>`:''}
-  <div class="card" style="border-color:${p?'#bfe3ea':'#f6c9c4'}"><div class="row between"><span class="mut" style="font-weight:700">${monthName(m)} contribution</span><span class="chip ${p?'ok':'bad'}">${p?'✓ Paid':'Due'}</span></div>
-  <div class="big" style="color:${p?'var(--t)':'var(--tx)'}">${inr(PLAN.monthly)}</div>
-  ${p?`<p class="mut">Received — thank you. Next due ${ord(PLAN.dueDay)} ${monthName(Math.min(m+1,PLAN.months-1))}.</p>`:`<p class="mut" style="margin-bottom:12px">Please pay by <b style="color:var(--bad)">${fmtD(dueBy)}</b>, before the draw.</p>${payBox(m)}`}</div>
-  ${d?`<div class="card hero"><div class="lbl">Next draw · ${g(DRAWS.length)} of ${EV}</div><div class="big">${fmtD(d)}</div><div style="font-size:13px;opacity:.9">🕔 ${fmtT(d)} · ${PLAN.perDraw} winners × ${inr(payout)}</div><div class="countdown" id="cd"></div></div>`:''}
-  ${w>=0?`<div class="card won"><div class="lbl">🎉 You won</div><div class="big">${inr(payout)}</div><div style="font-size:13px">Draw ${w+1} · ${fmtD(evDate(w))}. Keep paying monthly until the term ends.</div></div>`
-  :`<div class="card"><div class="row between"><b>My chit</b><span class="chip c">In the pot</span></div><p class="mut" style="margin-top:6px">You're in every draw until you win. ${MEMBERS.length-winners} of ${MEMBERS.length} members are still waiting.</p></div>`}
-  <div class="grid2"><div class="stat"><span>I've paid</span><b>${inr(Object.keys(PAID).filter(k=>paid(+k,me.id)).length*PLAN.monthly)}</b></div><div class="stat"><span>Payout when I win</span><b>${inr(payout)}</b></div></div>
-  <div class="card hero" style="padding:14px"><div class="row between"><b>Winners so far</b><span class="chip w">${winners}/${MEMBERS.length}</span></div><div class="dots">${MEMBERS.map((_,i)=>`<i class="${i<winners?'f':''}"></i>`).join('')}</div></div>
-  <a class="btn ghost full" href="https://wa.me/${ORGANISER}?text=${encodeURIComponent('Assalamu Alaikum, this is '+me.name+' (IBN member #'+me.no+'). ')}" target="_blank" rel="noopener">💬 Message organiser</a>`;
+  const m=curMonth(),k=nextK(),d=k!==null?evDate(k):null,p=paid(m),w=myWin(),dueBy=new Date(monthDate(m).getFullYear(),monthDate(m).getMonth(),P().dates[0]);
+  const winners=S.draws.reduce((a,x)=>a+x.winners.length,0);
+  const kyc=S.me.kyc_status;
+  return hdr('Hi, '+esc(S.me.name.split(' ')[0]))+
+  (isLive()?`<a class="card livecard" href="#/live"><div class="row between"><b><span class="livedot"></span>LIVE draw now</b><span class="chip w">Join ›</span></div><p style="margin-top:6px;font-size:14px;opacity:.95">Draw ${S.live.k+1} is happening${S.live.audio_on?' — the organiser is speaking live':''}. Tap to watch.</p></a>`:'')+
+  (kyc==='pending'?`<div class="card row" style="background:var(--cc);border-color:#ffd2c4"><div class="ic c">🪪</div><div class="grow"><b>Aadhaar under verification</b><span class="mut">${esc(S.me.kyc_masked||'')} · the organiser will confirm soon</span></div></div>`:'')+
+  `<div class="card" style="border-color:${p?'#bfe3ea':'#f6c9c4'}"><div class="row between"><span class="mut" style="font-weight:700">${monthName(m)} contribution</span><span class="chip ${p?'ok':'bad'}">${p?'✓ Paid':'Due'}</span></div>
+  <div class="big" style="color:${p?'var(--t)':'var(--tx)'}">${inr(P().monthly)}</div>
+  ${p?`<p class="mut">Received — thank you.</p>`:`<p class="mut" style="margin-bottom:12px">Please pay by <b style="color:var(--bad)">${fmtD(dueBy)}</b>, before the draw.</p>${payBox(m)}`}</div>
+  ${d&&!isLive()?`<a class="card hero" href="#/live" style="display:block;text-decoration:none"><div class="lbl">Next live draw · ${k+1} of ${EV()}</div><div class="big">${fmtD(d)}</div><div style="font-size:13px;opacity:.9">🕔 ${fmtT(d)} · ${P().per_draw} winners × ${inr(payout())} · watch live in the app</div><div class="countdown" id="cd">${cd(d-Chit.now())}</div></a>`:''}
+  ${w?`<div class="card won"><div class="lbl">🎉 You won</div><div class="big">${inr(payout())}</div><div style="font-size:13px">Draw ${w.k+1} · ${fmtD(evDate(w.k))}. Keep paying monthly until the term ends.</div></div>`
+  :`<div class="card"><div class="row between"><b>My chit</b><span class="chip c">In the pot</span></div><p class="mut" style="margin-top:6px">You're in every draw until you win. ${S.member_count-winners} of ${S.member_count} members are still waiting.</p></div>`}
+  <div class="grid2"><div class="stat"><span>I've paid</span><b>${inr(S.paid.length*P().monthly)}</b></div><div class="stat"><span>Payout when I win</span><b>${inr(payout())}</b></div></div>
+  <a class="btn ghost full" href="https://wa.me/${esc(P().organiser_wa)}?text=${encodeURIComponent('Assalamu Alaikum, this is '+S.me.name+' (IBN member #'+S.me.no+'). ')}" target="_blank" rel="noopener">💬 Message organiser</a>`;
 }
-const g=k=>'Draw '+(k+1);
+function renderAudioBtn(b){const L={off:'🔊 Listen to organiser live',connecting:'Connecting to live audio…',waiting:'Waiting for organiser\'s mic…',live:'🔊 Listening live — tap to mute',tap:'🔊 Tap to hear the organiser',failed:'Audio couldn\'t connect — tap to retry'};b.textContent=L[audioState]||L.off;b.className='btn full '+(audioState==='live'?'':'c')}
+let spinStop=null,liveTimer=null;
+function Live(){
+  const L=S.live;
+  if(!isLive()){
+    const k=nextK();const last=S.draws[S.draws.length-1];
+    return hdr('Live draw')+(k!==null?`<div class="card hero"><div class="lbl">Next live draw · ${k+1} of ${EV()}</div><div class="big">${fmtD(evDate(k))}</div><div style="font-size:13px;opacity:.9">🕔 ${fmtT(evDate(k))} · the room opens when the organiser starts</div><div class="countdown" id="cd">${cd(evDate(k)-Chit.now())}</div></div>
+    <div class="card"><b>How it works</b><p class="mut" style="margin-top:6px">At draw time every member sees the same wheel and the same ${P().per_draw} winners at the same moment. Turn on audio to hear the organiser live. Missed it? Watch the replay under Results.</p></div>`:`<div class="card empty">All draws are complete 🎉</div>`)+
+    (last?`<h2>Last result · Draw ${last.k+1}</h2><div class="card">${last.winners.map(w=>`<div class="row" style="padding:6px 0"><div class="av">${esc(ini(w.name))}</div><div class="grow"><b>${esc(w.name)}${w.id===S.me.id?' (you)':''}</b></div><b class="num" style="color:var(--t)">${inr(payout())}</b></div>`).join('')}${last.timeline?`<a class="btn ghost full" style="margin-top:10px" href="#/replay/${last.k}">▶ Watch replay</a>`:''}</div>`:'');
+  }
+  const v=Chit.liveView(L);
+  return hdr('<span class="livedot"></span>Live · Draw '+(L.k+1))+`<div class="card" style="text-align:center">
+  <div class="row between"><span class="chip c">${fmtD(evDate(L.k))}</span><span class="chip">👁 <span id="viewers">${viewers||1}</span> watching</span></div>
+  <div class="drum ${v.spinning?'spin':''}"><div class="drum-in"><div><div class="nm" id="dname">${v.spinning?'…':v.revealed.length?esc(v.revealed[v.revealed.length-1].name):'🎯'}</div><div class="mut" style="margin-top:6px">${v.spinning?'Drawing…':v.revealed.length>=P().per_draw?'All winners drawn':v.revealed.length?'Winner '+v.revealed.length:'Waiting for the organiser'}</div></div></div></div>
+  ${v.revealed.map((w,i)=>`<div class="win"><div class="av">${esc(ini(w.name))}</div><div class="grow" style="text-align:left"><b>${esc(w.name)}${w.id===S.me.id?' 🎉 (you!)':''}</b><span class="mut">Winner ${i+1}</span></div><b class="num" style="color:var(--t)">${inr(payout())}</b></div>`).join('')}
+  ${L.audio_on?`<button class="btn full c" style="margin-top:14px" id="aud"></button><p class="mut" style="margin-top:6px">Live audio from the organiser</p>`:`<p class="mut" style="margin-top:12px">No live audio for this draw.</p>`}</div>`;
+}
+function bindLive(){
+  clearInterval(liveTimer);if(spinStop){spinStop();spinStop=null}
+  const b=$('#aud');if(b){renderAudioBtn(b);b.onclick=()=>{const a=$('#liveAudio');if(audioState==='live'){a.muted=!a.muted;b.textContent=a.muted?'🔇 Muted — tap to unmute':'🔊 Listening live — tap to mute';return}if(audioState==='tap'){a.play().then(()=>{audioState='live';renderAudioBtn(b)}).catch(()=>{});return}listener.start()}}
+  if(!isLive()){const k=nextK();if(k!==null)liveTimer=setInterval(()=>{const c=$('#cd');if(c)c.innerHTML=cd(evDate(k)-Chit.now())},1000);return}
+  const v=Chit.liveView(S.live);
+  if(v.spinning){spinStop=Chit.spinNames($('#dname'),S.pool.concat(S.live.winners.map(w=>w.name)));setTimeout(()=>{if(location.hash.startsWith('#/live')){render();confetti()}},v.left+50)}
+}
 function Payments(){
-  const cm=curMonth();let paidN=0;
-  const cells=Array.from({length:PLAN.months},(_,m)=>{const p=paid(m,me.id);if(p)paidN++;const st=p?'ok':m<=cm?'due':'';
-    return `<div class="mo ${st}"><b>${MON[monthDate(m).getMonth()]}</b><span>${p?'Paid':m<=cm?'Due':'—'}</span></div>`}).join('');
-  return hdr('My payments')+`<div class="grid2"><div class="stat"><span>Paid</span><b style="color:var(--t)">${inr(paidN*PLAN.monthly)}</b></div><div class="stat"><span>Remaining</span><b>${inr((PLAN.months-paidN)*PLAN.monthly)}</b></div></div>
-  <div class="card"><div class="row between" style="margin-bottom:12px"><b>${monthDate(0).getFullYear()} · 12 months</b><span class="mut">${paidN}/${PLAN.months}</span></div><div class="months">${cells}</div></div>
-  ${!paid(cm,me.id)?`<div class="card"><b>${monthName(cm)} is due</b><p class="mut" style="margin:4px 0 12px">Due by ${ord(PLAN.dueDay)} ${monthName(cm)}</p>${payBox(cm)}</div>`:''}
-  <h2>Receipts</h2><div class="card list">${Array.from({length:PLAN.months},(_,m)=>m).filter(m=>paid(m,me.id)).map(m=>`<div class="item"><div class="ic ok">✓</div><div class="grow"><b>${monthName(m)}</b><span class="mut">Receipt IBN-${monthDate(m).getFullYear()}${String(m+1).padStart(2,'0')}-${String(me.no).padStart(2,'0')}</span></div><b class="num">${inr(PLAN.monthly)}</b></div>`).join('')||'<p class="mut" style="text-align:center;padding:16px">No payments yet</p>'}</div>`;
+  const cm=curMonth();
+  const cells=Array.from({length:P().months},(_,m)=>{const p=paid(m);const st=p?'ok':m<=cm?'due':'';return `<div class="mo ${st}"><b>${MON[monthDate(m).getMonth()]}</b><span>${p?'Paid':m<=cm?'Due':'—'}</span></div>`}).join('');
+  return hdr('My payments')+`<div class="grid2"><div class="stat"><span>Paid</span><b style="color:var(--t)">${inr(S.paid.length*P().monthly)}</b></div><div class="stat"><span>Remaining</span><b>${inr((P().months-S.paid.length)*P().monthly)}</b></div></div>
+  <div class="card"><div class="row between" style="margin-bottom:12px"><b>${P().months} months</b><span class="mut">${S.paid.length}/${P().months}</span></div><div class="months">${cells}</div></div>
+  ${!paid(cm)?`<div class="card"><b>${monthName(cm)} is due</b><p class="mut" style="margin:4px 0 12px">Pay before the ${ord(P().dates[0])}</p>${payBox(cm)}</div>`:''}
+  <h2>Receipts</h2><div class="card list">${S.paid.map(m=>`<div class="item"><div class="ic ok">✓</div><div class="grow"><b>${monthName(m)}</b><span class="mut">Receipt IBN-${monthDate(m).getFullYear()}${String(monthDate(m).getMonth()+1).padStart(2,'0')}-${String(S.me.no).padStart(2,'0')}</span></div><b class="num">${inr(P().monthly)}</b></div>`).join('')||'<p class="mut" style="text-align:center;padding:16px">No payments recorded yet</p>'}</div>`;
 }
 function Draws(){
-  const w=wonAt(me.id);
-  return hdr('Draws &amp; results')+`<div class="card"><div class="row between"><b>How draws work</b></div><p class="mut" style="margin-top:6px">Draws are on the ${PLAN.dates.map(ord).join(' and ')} of every month at ${fmtT(evDate(0))}. ${PLAN.perDraw} members win each draw and get ${inr(payout)} each. Winners leave the pot, so everyone wins once in ${PLAN.months} months.</p></div>
-  <div class="card"><div class="tl">${Array.from({length:EV},(_,k)=>{const dr=DRAWS[k],dt=evDate(k),mine=k===w;
-    const head=k%PLAN.dates.length===0?`<div class="mh">${monthName(Math.floor(k/PLAN.dates.length))}</div>`:'';
-    return head+`<div class="t ${mine?'me':dr?'done':k===DRAWS.length?'next':''}"><div class="row between"><b>${g(k)}</b><span class="mut">${fmtD(dt)}</span></div>${dr?`<div class="mut">🏆 ${dr.map(id=>esc(byId(id).name)+(id===me.id?' (you)':'')).join(' · ')}</div>`:k===DRAWS.length?`<div class="mut" style="color:#b2401f">Next · ${fmtT(dt)}</div>`:''}</div>`}).join('')}</div></div>`;
+  const w=myWin();
+  return hdr('Results')+`<div class="card"><b>How draws work</b><p class="mut" style="margin-top:6px">Draws are on the ${P().dates.map(ord).join(' and ')} of every month at ${fmtT(evDate(0))}, live in this app. ${P().per_draw} members win each draw and get ${inr(payout())} each. Winners leave the pot, so everyone wins once.</p></div>
+  <div class="card"><div class="tl">${Array.from({length:EV()},(_,k)=>{const dr=S.draws.find(x=>x.k===k),dt=evDate(k),mine=w&&w.k===k,nxt=k===S.draws.length;
+    const head=k%P().dates.length===0?`<div class="mh">${monthName(Math.floor(k/P().dates.length))}</div>`:'';
+    return head+`<div class="t ${mine?'me':dr?'done':nxt?'next':''}"><div class="row between"><b>Draw ${k+1}</b><span class="mut">${fmtD(dt)}</span></div>${dr?`<div class="mut">🏆 ${dr.winners.map(x=>esc(x.name)+(x.id===S.me.id?' (you)':'')).join(' · ')}</div>${dr.timeline?`<a href="#/replay/${k}" class="chip c" style="margin-top:6px;text-decoration:none">▶ Replay${dr.audio_path?' with audio':''}</a>`:''}`:nxt?`<div class="mut" style="color:#b2401f">${isLive()?'<a href="#/live" style="color:#b2401f">🔴 Live now — watch</a>':'Next · '+fmtT(dt)}</div>`:''}</div>`}).join('')}</div></div>`;
+}
+let rp=null;
+function Replay(k){
+  const d=S.draws.find(x=>x.k===+k);if(!d||!d.timeline)return hdr('Replay')+'<div class="card"><p class="mut">No replay for this draw.</p><a class="btn ghost full" style="margin-top:10px" href="#/draws">Back to results</a></div>';
+  return hdr('Replay · Draw '+(d.k+1))+`<div class="card" style="text-align:center"><span class="chip c">${fmtD(new Date(d.held_at))} · recorded live</span>
+  <div class="drum" id="rdrum"><div class="drum-in"><div><div class="nm" id="rname">▶</div><div class="mut" id="rsub" style="margin-top:6px">Tap play to watch</div></div></div></div>
+  <div id="rwins"></div>
+  <div class="row" style="gap:8px;margin-top:12px"><button class="btn c" style="flex:1" id="rplay">▶ Play replay</button><a class="btn ghost" href="#/draws">Back</a></div>
+  <div style="height:6px;background:var(--sf2);border-radius:9px;margin-top:12px;overflow:hidden"><i id="rbar" style="display:block;height:100%;width:0;background:var(--c)"></i></div>
+  <p class="mut" style="margin-top:8px">${d.audio_path?'With the organiser\'s live audio':'No audio was recorded for this draw'}</p></div>`;
+}
+function bindReplay(k){
+  const d=S.draws.find(x=>x.k===+k);if(!d||!d.timeline)return;
+  const a=$('#replayAudio');let t0=0,raf=0,stop=null,lastSpin=false,shown=0;
+  const end=Chit.replayState(d,0).end;
+  const frame=()=>{const t=d.audio_path?a.currentTime*1000:Date.now()-t0;const st=Chit.replayState(d,t);
+    if(st.spinning&&!lastSpin){stop=Chit.spinNames($('#rname'),S.pool.concat(d.winners.map(w=>w.name)));$('#rdrum').classList.add('spin');$('#rsub').textContent='Drawing…'}
+    if(!st.spinning&&lastSpin){if(stop)stop();$('#rdrum').classList.remove('spin')}
+    lastSpin=st.spinning;
+    if(st.revealed.length!==shown){shown=st.revealed.length;const w=st.revealed[shown-1];if(w){$('#rname').textContent=w.name;$('#rsub').textContent='Winner '+shown;confetti()}
+      $('#rwins').innerHTML=st.revealed.map((w,i)=>`<div class="win"><div class="av">${esc(ini(w.name))}</div><div class="grow" style="text-align:left"><b>${esc(w.name)}</b><span class="mut">Winner ${i+1}</span></div><b class="num" style="color:var(--t)">${inr(payout())}</b></div>`).join('')}
+    const total=d.audio_path&&isFinite(a.duration)?Math.max(a.duration*1000,end):end;$('#rbar').style.width=Math.min(100,t/total*100)+'%';
+    if((d.audio_path?!a.paused&&!a.ended:t<end)&&location.hash.startsWith('#/replay'))raf=requestAnimationFrame(frame);else{$('#rplay').textContent='↺ Play again';if(stop)stop()}};
+  $('#rplay').onclick=()=>{cancelAnimationFrame(raf);shown=0;lastSpin=false;$('#rwins').innerHTML='';$('#rname').textContent='🎯';$('#rsub').textContent='Draw '+(d.k+1)+' begins';$('#rplay').textContent='Playing…';
+    if(d.audio_path){a.src=Chit.audioUrl(d.audio_path);a.currentTime=0;a.play().then(()=>{raf=requestAnimationFrame(frame)}).catch(()=>toast('Couldn\'t play audio'))}else{t0=Date.now();raf=requestAnimationFrame(frame)}};
+  rp=()=>{cancelAnimationFrame(raf);a.pause();if(stop)stop()};
 }
 function Profile(){
-  return hdr('Profile')+`<div class="card"><div class="row"><div class="logo" style="width:54px;height:54px;font-size:15px;background:var(--cc);color:#b2401f;border-color:var(--cc)">${esc(me.name.split(' ').map(x=>x[0]).join(''))}</div><div class="grow"><b style="font-size:17px">${esc(me.name)}</b><span class="mut">Member #${me.no} · +91 ${me.phone}</span></div></div></div>
+  const k=S.me.kyc_status;
+  return hdr('Profile')+`<div class="card"><div class="row"><div class="logo" style="width:54px;height:54px;font-size:15px;background:var(--cc);color:#b2401f;border-color:var(--cc)">${esc(ini(S.me.name))}</div><div class="grow"><b style="font-size:17px">${esc(S.me.name)}</b><span class="mut">Member #${S.me.no} · +91 ${S.me.phone}</span></div></div></div>
   <div class="card list">
-  <div class="item"><div class="ic">🪪</div><div class="grow"><b>Aadhaar ${esc(kyc()?.masked||'')}</b><span class="mut">${kyc()?.status==='verified'?(kyc().method==='qr'?'Verified by UIDAI QR · '+fmtD(new Date(kyc().at)):'Verified by organiser'):'Submitted '+fmtD(new Date(kyc().at))+' · pending'}</span></div>${kycBadge()}</div>
-  <div class="item"><div class="ic">💰</div><div class="grow"><b>${inr(PLAN.monthly)} / month</b><span class="mut">${PLAN.months} months · from ${monthName(0)}</span></div></div>
-  <div class="item"><div class="ic">📅</div><div class="grow"><b>Draws on ${PLAN.dates.map(ord).join(' & ')}</b><span class="mut">${PLAN.perDraw} winners per draw · ${inr(payout)} each</span></div></div>
-  <div class="item"><div class="ic">🔔</div><div class="grow"><b>WhatsApp reminders</b><span class="mut">Dues 3 days before · draw day before · results</span></div></div>
+  <div class="item"><div class="ic">🪪</div><div class="grow"><b>Aadhaar ${esc(S.me.kyc_masked||'')}</b><span class="mut">${k==='verified'?(S.me.kyc_method==='qr'?'Verified by UIDAI QR':'Verified by organiser'):'Submitted · waiting for the organiser'}</span></div><span class="chip ${k==='verified'?'ok':'c'}">${k==='verified'?'Verified':'Pending'}</span></div>
+  <div class="item"><div class="ic">💰</div><div class="grow"><b>${inr(P().monthly)} / month</b><span class="mut">${P().months} months · from ${monthName(0)}</span></div></div>
+  <div class="item"><div class="ic">📅</div><div class="grow"><b>Draws on the ${P().dates.map(ord).join(' & ')}</b><span class="mut">${P().per_draw} winners per draw · ${inr(payout())} each · live in the app</span></div></div>
   <div class="item" style="cursor:pointer" id="inst"><div class="ic">📲</div><div class="grow"><b>Install on phone</b><span class="mut">Add to home screen</span></div></div>
-  </div>${kyc()?.status!=='verified'?`<button class="btn ghost full" style="margin-bottom:8px" id="reup">Update Aadhaar</button>`:''}<button class="btn ghost full" id="out">Log out</button>
+  </div><button class="btn ghost full" id="out">Log out</button>
   <p class="mut" style="text-align:center;margin-top:18px">Built by <a href="https://sbnapps.com" style="color:var(--m)">SBNApps</a></p>`;
 }
 
 /* ---------- router ---------- */
-function render(){clearInterval(timer);
-  if(!me){$('#nav').hidden=true;$('#app').innerHTML=Login();bindLogin();return}
-  if(!kyc()){$('#nav').hidden=true;AadhaarQR.stop();$('#app').innerHTML=Kyc();bindKyc();scrollTo(0,0);return}
-  $('#nav').hidden=false;const a=(location.hash.split('/')[1]||'');
-  $('#app').innerHTML=({payments:Payments,draws:Draws,profile:Profile}[a]||Home)();
-  document.querySelectorAll('nav.tabs a').forEach(x=>x.classList.toggle('on',x.dataset.t===a));
-  if(a==='profile'){$('#out').onclick=()=>{try{localStorage.removeItem('ibn_member')}catch(e){}me=null;phone='';render()};
-    const ru=$('#reup');if(ru)ru.onclick=()=>{delete KYC[me.id];saveKyc();render()};
-    $('#inst').onclick=()=>{if(window._bip)return window._bip.prompt();sheet(`<h3 style="margin-bottom:10px">Install</h3><p class="mut">Android (Chrome): ⋮ → <b>Add to Home screen</b><br><br>iPhone (Safari): Share → <b>Add to Home Screen</b></p><button class="btn full" style="margin-top:16px" data-close>OK</button>`)}}
-  const cd=$('#cd'),n=nextDate();if(cd&&n){const tick=()=>{const el=$('#cd');if(!el)return clearInterval(timer);const ms=Math.max(0,n-new Date());
-    el.innerHTML=[[Math.floor(ms/864e5),'days'],[Math.floor(ms/36e5)%24,'hrs'],[Math.floor(ms/6e4)%60,'min'],[Math.floor(ms/1e3)%60,'sec']].map(([v,l])=>`<div><b>${String(v).padStart(2,'0')}</b><span>${l}</span></div>`).join('')};tick();timer=setInterval(tick,1000)}
+function render(){
+  if(rp){rp();rp=null}
+  if(!token){$('#nav').hidden=true;$('#app').innerHTML=Login();bindLogin();return}
+  if(!S){$('#app').innerHTML='<div class="spinner"></div>';refresh();return}
+  if(S.me.kyc_status==='missing'){$('#nav').hidden=true;$('#app').innerHTML=Kyc();bindKyc();return}
+  AadhaarQR.stop();
+  $('#nav').hidden=false;const [,a,b]=(location.hash||'#/').split('/');
+  const map={live:Live,payments:Payments,draws:Draws,profile:Profile,replay:()=>Replay(b)};
+  $('#app').innerHTML=(map[a]||Home)();
+  document.querySelectorAll('nav.tabs a').forEach(x=>x.classList.toggle('on',x.dataset.t===(a==='replay'?'draws':a||'')));
+  document.querySelector('nav.tabs a[data-t="live"] i').innerHTML=isLive()?'<span class="livedot" style="margin:0"></span>':'🔴';
+  clearInterval(liveTimer);
+  if(a==='live')bindLive();
+  else if(a==='replay')bindReplay(b);
+  else if(!a){const k=nextK();if(k!==null&&$('#cd'))liveTimer=setInterval(()=>{const c=$('#cd');if(c)c.innerHTML=cd(evDate(k)-Chit.now())},1000);const u=$('#upi');if(u)u.onclick=()=>setTimeout(()=>toast('After paying, the organiser confirms it and this turns Paid'),600)}
+  if(a==='profile'){$('#out').onclick=()=>logout();$('#inst').onclick=()=>{if(window._bip)return window._bip.prompt();sheet(`<h3 style="margin-bottom:10px">Install</h3><p class="mut">Android (Chrome): ⋮ → <b>Add to Home screen</b><br><br>iPhone (Safari): Share → <b>Add to Home Screen</b></p><button class="btn full" style="margin-top:16px" data-close>OK</button>`)}}
 }
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._bip=e});
 render();
+if(token)refresh();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
