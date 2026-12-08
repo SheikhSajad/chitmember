@@ -82,6 +82,9 @@ nav.tabs a.on{color:var(--m)}nav.tabs a.on i{background:#e6e7fb}
 </head>
 <body>
 <div id="app"></div>
+<script src="lib/pako_inflate.min.js"></script>
+<script src="lib/zxing.min.js"></script>
+<script src="aadhaar-qr.js"></script>
 <nav class="tabs" id="nav" hidden><div>
 <a href="#/" data-t=""><i>🏠</i>Home</a>
 <a href="#/payments" data-t="payments"><i>💳</i>Payments</a>
@@ -164,33 +167,85 @@ function bindLogin(){
 }
 
 /* ---------- Aadhaar (KYC) ---------- */
+let kmode='qr',kres=null,kerr='';
+const ERR={OLD_QR:'This is an old Aadhaar QR without UIDAI\'s signature. Please download a fresh e-Aadhaar or use the Aadhaar app, then scan again.',NOT_AADHAAR:'That QR code isn\'t an Aadhaar Secure QR. Scan the large QR printed on your Aadhaar card or e-Aadhaar.',NO_QR:'Couldn\'t find a QR code in that picture. Try a sharper photo with the whole QR visible, or use the camera.',BAD_IMAGE:'Couldn\'t open that picture — please try another.',NO_CAMERA:'Camera isn\'t available here. Upload a photo or screenshot of the QR instead.'};
+const errMsg=e=>ERR[e?.message]||(e?.name==='NotAllowedError'?'Camera permission was denied. Allow camera access, or upload a photo of the QR instead.':'Something went wrong reading the QR. Please try again.');
+const fmtDob=s=>{const m=String(s).match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})$/);return m?`${+m[1]} ${MON[+m[2]-1]} ${m[3]}`:s};
+const head=()=>`<div class="top"><div class="logo">IBN</div><h1>Complete registration</h1></div><div class="steps"><i class="on"></i><i class="on"></i><i class="${kmode==='result'?'on':''}"></i></div>`;
 function Kyc(){
-  const k=kyc();
-  return `<div class="top"><div class="logo">IBN</div><h1>Complete registration</h1></div>
-  <div class="steps"><i class="on"></i><i class="on"></i><i class="${k?'on':''}"></i></div>
-  <div class="card"><b>Aadhaar card is required</b><p class="mut" style="margin-top:4px">Hi ${esc(me.name.split(' ')[0])}, to join IBN Chit Fund please add your Aadhaar. The organiser checks it before your registration is confirmed.</p></div>
+  if(kmode==='result'&&kres)return KycResult();
+  if(kmode==='manual')return KycManual();
+  return head()+`<div class="card"><b>Verify with your Aadhaar QR</b><p class="mut" style="margin-top:4px">Hi ${esc(me.name.split(' ')[0])}, scan the QR code on your Aadhaar card, e-Aadhaar PDF or the Aadhaar app. We check UIDAI's digital signature, so you're verified instantly — no photos needed.</p></div>
+  <div class="card" style="text-align:center">
+   <div id="camwrap" hidden style="position:relative;border-radius:16px;overflow:hidden;background:#000;margin-bottom:12px"><video id="cam" muted playsinline style="width:100%;display:block;max-height:360px;object-fit:cover"></video><div style="position:absolute;inset:12%;border:3px solid var(--c);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)"></div><span class="chip w" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.55)">Hold the QR inside the box</span></div>
+   <div id="qrart" style="font-size:54px;line-height:1;margin:6px 0 10px">🪪</div>
+   <button class="btn full" id="scan">📷 Scan Aadhaar QR</button>
+   <label class="btn ghost full" style="margin-top:8px;position:relative;overflow:hidden">🖼️ Upload photo or screenshot of QR<input type="file" accept="image/*" id="qimg" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+   <div class="err" id="qe" style="text-align:left">${esc(kerr)}</div>
+   <p class="mut" style="margin-top:4px">Tip: in the Aadhaar app, open your card and tap the QR to show it full-screen.</p></div>
+  <p class="mut" style="text-align:center">QR not working? <a href="#" id="man" style="color:var(--m)">Upload card photos instead</a> · <a href="#" id="lo" style="color:var(--m)">Log out</a></p>`;
+}
+function KycResult(){
+  const r=kres,f=r.q.f,auto=r.genuine&&r.mobile!==false&&r.name;
+  const row=(ok,t,sub)=>`<div class="item"><div class="ic ${ok===true?'ok':ok===false?'bad':'c'}">${ok===true?'✓':ok===false?'✕':'!'}</div><div class="grow"><b>${t}</b>${sub?`<span class="mut">${sub}</span>`:''}</div></div>`;
+  return head()+(r.genuine?`<div class="card" style="background:var(--tc);border-color:transparent"><b style="color:var(--t)">✓ Genuine Aadhaar — signed by UIDAI</b></div>`:`<div class="card" style="background:var(--badc);border-color:transparent"><b style="color:var(--bad)">✕ UIDAI signature could not be confirmed</b><p class="mut" style="margin-top:4px">This QR may be altered, damaged or from a card we can't check. Please scan again or upload card photos.</p></div>`)+
+  `<div class="card"><div class="row" style="margin-bottom:6px"><div class="ic">🪪</div><div class="grow"><b style="font-size:17px">${esc(f.name)}</b><span class="mut">Aadhaar XXXX XXXX ${esc(r.q.last4)}</span></div></div>
+  <div class="grid2" style="margin:8px 0 0"><div><span class="mut">Date of birth</span><b style="display:block">${esc(fmtDob(f.dob))}</b></div><div><span class="mut">Gender</span><b style="display:block">${esc({M:'Male',F:'Female',T:'Transgender'}[f.gender]||f.gender)}</b></div>
+  <div><span class="mut">District</span><b style="display:block">${esc(f.district||'—')}</b></div><div><span class="mut">State</span><b style="display:block">${esc(f.state||'—')}</b></div></div></div>
+  <div class="card list">${row(r.genuine,'UIDAI digital signature',r.genuine?'Card data is authentic and unaltered':'Not confirmed')}
+  ${row(r.mobile===true?true:r.mobile===false?false:null,'Mobile number',r.mobile===true?'Matches your registered +91 '+esc(me.phone):r.mobile===false?'Aadhaar is linked to a different mobile than +91 '+esc(me.phone):'No mobile linked on this Aadhaar')}
+  ${row(r.name?true:null,'Name',r.name?'Matches your IBN registration':'Differs from "'+esc(me.name)+'" — organiser will check')}</div>
+  ${r.genuine?`<label class="chk"><input type="checkbox" id="cs"><span>I confirm this is my Aadhaar and consent to share these details with IBN Chit Fund only to verify my identity for this chit.</span></label>
+  <button class="btn full" style="margin-top:14px" id="ok">${auto?'✓ Confirm & finish registration':'Submit for organiser check'}</button>
+  ${auto?'':'<p class="mut" style="margin-top:8px;text-align:center">Your Aadhaar is genuine, but the mobile or name doesn\'t match your IBN record, so the organiser will confirm it.</p>'}`:''}
+  <button class="btn ghost full" style="margin-top:8px" id="again">Scan again</button>
+  <p class="mut" style="text-align:center;margin-top:10px">Your full Aadhaar number is never shown or saved.</p>`;
+}
+function KycManual(){
+  return head()+`<div class="card"><b>Upload Aadhaar photos</b><p class="mut" style="margin-top:4px">The organiser checks these by hand before your registration is confirmed. <a href="#" id="toqr" style="color:var(--m)">Use QR instead</a></p></div>
   <div class="card"><label class="mut" for="an" style="font-weight:700;display:block;margin-bottom:6px">Aadhaar number</label>
   <input class="in" id="an" inputmode="numeric" maxlength="14" placeholder="XXXX XXXX XXXX" value="${esc(draft.num.replace(/(\d{4})(?=\d)/g,'$1 '))}" autocomplete="off">
   <div class="err" id="ae"></div>
   <label class="mut" style="font-weight:700;display:block;margin-top:8px">Photos of your Aadhaar card</label>
   <div class="up">${['front','back'].map(side=>`<label class="drop ${draft[side]?'has':''}">${draft[side]?`<img src="${draft[side]}" alt="Aadhaar ${side}"><span class="tag">✓ ${side==='front'?'Front':'Back'}</span>`:`<span>📷<br><b style="color:var(--tx)">${side==='front'?'Front side':'Back side'}</b><br>Tap to take or upload</span>`}<input type="file" accept="image/*" capture="environment" data-side="${side}"></label>`).join('')}</div>
   <div class="err" id="pe"></div>
-  <label class="chk"><input type="checkbox" id="cs"><span>I consent to share my Aadhaar with IBN Chit Fund only to verify my identity for this chit. It will not be used for anything else.</span></label>
-  <button class="btn full" style="margin-top:16px" id="sub">Submit for verification</button></div>
-  <p class="mut" style="text-align:center">Only the last 4 digits are shown in the app. <a href="#" id="lo" style="color:var(--m)">Log out</a></p>`;
+  <label class="chk"><input type="checkbox" id="cs"><span>I consent to share my Aadhaar with IBN Chit Fund only to verify my identity for this chit.</span></label>
+  <button class="btn full" style="margin-top:16px" id="sub">Submit for verification</button></div>`;
+}
+async function gotQR(text){
+  kerr='';const qe=$('#qe');if(qe)qe.textContent='Checking with UIDAI keys…';
+  try{kres=await AadhaarQR.check(text,me);kmode='result'}catch(e){kerr=errMsg(e);kmode='qr'}
+  render();
 }
 function bindKyc(){
+  const lo=$('#lo');if(lo)lo.onclick=e=>{e.preventDefault();AadhaarQR.stop();try{localStorage.removeItem('ibn_member')}catch(x){}me=null;kmode='qr';kres=null;render()};
+  if(kmode==='qr'){
+    $('#man').onclick=e=>{e.preventDefault();AadhaarQR.stop();kmode='manual';render()};
+    $('#scan').onclick=async()=>{const b=$('#scan');if(b.dataset.on){AadhaarQR.stop();b.dataset.on='';b.textContent='📷 Scan Aadhaar QR';$('#camwrap').hidden=true;$('#qrart').hidden=false;return}
+      $('#qe').textContent='';$('#camwrap').hidden=false;$('#qrart').hidden=true;b.dataset.on='1';b.textContent='Stop camera';
+      try{await AadhaarQR.scanCamera($('#cam'),t=>gotQR(t))}catch(e){AadhaarQR.stop();$('#camwrap').hidden=true;$('#qrart').hidden=false;b.dataset.on='';b.textContent='📷 Scan Aadhaar QR';$('#qe').textContent=errMsg(e)}};
+    $('#qimg').onchange=async e=>{const f=e.target.files[0];if(!f)return;AadhaarQR.stop();$('#qe').textContent='Reading QR…';try{gotQR(await AadhaarQR.scanImage(f))}catch(x){$('#qe').textContent=errMsg(x)}};
+    return;
+  }
+  if(kmode==='result'){
+    $('#again').onclick=()=>{kres=null;kmode='qr';render()};
+    const ok=$('#ok');if(ok)ok.onclick=()=>{if(!$('#cs').checked)return toast('Please tick the confirmation box');
+      const r=kres,auto=r.genuine&&r.mobile!==false&&r.name;
+      KYC[me.id]={status:auto?'verified':'pending',method:'qr',masked:'XXXX XXXX '+r.q.last4,qrName:r.q.f.name,dob:r.q.f.dob,gender:r.q.f.gender,district:r.q.f.district,state:r.q.f.state,mobileMatch:r.mobile,nameMatch:r.name,signer:r.signer,at:new Date().toISOString()};
+      saveKyc();kres=null;kmode='qr';toast(auto?'✓ Aadhaar verified — welcome to IBN Chit Fund':'Submitted — the organiser will confirm');location.hash='#/';render()};
+    return;
+  }
+  $('#toqr').onclick=e=>{e.preventDefault();kmode='qr';render()};
   const an=$('#an');an.oninput=()=>{const d=an.value.replace(/\D/g,'').slice(0,12);draft.num=d;an.value=d.replace(/(\d{4})(?=\d)/g,'$1 ');$('#ae').textContent=d.length===12&&!aadhaarOk(d)?'This is not a valid Aadhaar number — please check':''};
   document.querySelectorAll('[data-side]').forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
     if(f.size>15e6){$('#pe').textContent='Photo is too large (max 15 MB)';return}
     try{draft[inp.dataset.side]=await shrink(f);render()}catch(e){$('#pe').textContent=e}});
-  $('#lo').onclick=e=>{e.preventDefault();try{localStorage.removeItem('ibn_member')}catch(x){}me=null;render()};
   $('#sub').onclick=()=>{const n=draft.num;
     if(!aadhaarOk(n)){$('#ae').textContent=n.length<12?'Enter all 12 digits':'This is not a valid Aadhaar number — please check';an.focus();return}
     if(!draft.front||!draft.back){$('#pe').textContent='Add photos of both the front and the back';return}
     if(!$('#cs').checked)return toast('Please tick the consent box');
-    KYC[me.id]={status:'pending',masked:maskA(n),at:new Date().toISOString()};saveKyc();   // demo: photos are not stored on the phone
-    draft={front:null,back:null,num:''};toast('Aadhaar submitted ✓ — the organiser will verify it');location.hash='#/';render()};
+    KYC[me.id]={status:'pending',method:'photo',masked:maskA(n),at:new Date().toISOString()};saveKyc();
+    draft={front:null,back:null,num:''};kmode='qr';toast('Aadhaar submitted ✓ — the organiser will verify it');location.hash='#/';render()};
 }
 const kycBadge=()=>{const k=kyc();return !k?'<span class="chip bad">Aadhaar missing</span>':k.status==='verified'?'<span class="chip ok">Aadhaar verified</span>':'<span class="chip c">Aadhaar pending</span>'};
 
@@ -236,7 +291,7 @@ function Draws(){
 function Profile(){
   return hdr('Profile')+`<div class="card"><div class="row"><div class="logo" style="width:54px;height:54px;font-size:15px;background:var(--cc);color:#b2401f;border-color:var(--cc)">${esc(me.name.split(' ').map(x=>x[0]).join(''))}</div><div class="grow"><b style="font-size:17px">${esc(me.name)}</b><span class="mut">Member #${me.no} · +91 ${me.phone}</span></div></div></div>
   <div class="card list">
-  <div class="item"><div class="ic">🪪</div><div class="grow"><b>Aadhaar ${esc(kyc()?.masked||'')}</b><span class="mut">${kyc()?.status==='verified'?'Verified by organiser':'Submitted '+fmtD(new Date(kyc().at))+' · pending'}</span></div>${kycBadge()}</div>
+  <div class="item"><div class="ic">🪪</div><div class="grow"><b>Aadhaar ${esc(kyc()?.masked||'')}</b><span class="mut">${kyc()?.status==='verified'?(kyc().method==='qr'?'Verified by UIDAI QR · '+fmtD(new Date(kyc().at)):'Verified by organiser'):'Submitted '+fmtD(new Date(kyc().at))+' · pending'}</span></div>${kycBadge()}</div>
   <div class="item"><div class="ic">💰</div><div class="grow"><b>${inr(PLAN.monthly)} / month</b><span class="mut">${PLAN.months} months · from ${monthName(0)}</span></div></div>
   <div class="item"><div class="ic">📅</div><div class="grow"><b>Draws on ${PLAN.dates.map(ord).join(' & ')}</b><span class="mut">${PLAN.perDraw} winners per draw · ${inr(payout)} each</span></div></div>
   <div class="item"><div class="ic">🔔</div><div class="grow"><b>WhatsApp reminders</b><span class="mut">Dues 3 days before · draw day before · results</span></div></div>
@@ -248,7 +303,7 @@ function Profile(){
 /* ---------- router ---------- */
 function render(){clearInterval(timer);
   if(!me){$('#nav').hidden=true;$('#app').innerHTML=Login();bindLogin();return}
-  if(!kyc()){$('#nav').hidden=true;$('#app').innerHTML=Kyc();bindKyc();scrollTo(0,0);return}
+  if(!kyc()){$('#nav').hidden=true;AadhaarQR.stop();$('#app').innerHTML=Kyc();bindKyc();scrollTo(0,0);return}
   $('#nav').hidden=false;const a=(location.hash.split('/')[1]||'');
   $('#app').innerHTML=({payments:Payments,draws:Draws,profile:Profile}[a]||Home)();
   document.querySelectorAll('nav.tabs a').forEach(x=>x.classList.toggle('on',x.dataset.t===a));
