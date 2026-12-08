@@ -127,6 +127,56 @@ window.Chit = (() => {
     return { spinning, revealed: (draw.winners || []).filter(w => revealedIds.includes(w.id)), end: Math.max(0, ...ev.map(e => e.t + (e.e === 'spin' ? SPIN_MS : 0))) + 1500 };
   }
 
+
+  /* ---------- "Add to Home Screen" (iOS steps / Android install prompt) ---------- */
+  const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const inAppBrowser = () => /FBAN|FBAV|Instagram|WhatsApp|Line\/|GSA\//i.test(navigator.userAgent);
+  let bip = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; document.dispatchEvent(new Event('chit-installable')); });
+  addEventListener('appinstalled', () => { bip = null; document.querySelectorAll('.inst-banner').forEach(b => b.remove()); });
+  const SHARE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#007aff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share icon" style="vertical-align:-5px"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+  const PLUS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-label="Add icon" style="vertical-align:-5px"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const dismissedKey = k => 'ibn_inst_x_' + k;
+  const install = {
+    isIOS, isStandalone,
+    available: () => !isStandalone() && (isIOS() || !!bip),
+    banner(key, title) {
+      let x = null; try { x = localStorage.getItem(dismissedKey(key)); } catch (e) { }
+      if (!install.available() || (x && Date.now() - +x < 7 * 864e5)) return '';
+      return `<div class="card inst-banner" style="display:flex;gap:12px;align-items:center;padding:12px 14px;background:#fff;border-color:#d9dbf3">
+        <img src="apple-touch-icon.png" alt="" width="44" height="44" style="border-radius:11px;flex-shrink:0">
+        <div style="flex:1;min-width:0"><b style="display:block;font-size:14px">Add ${title} to your Home Screen</b><span style="font-size:12px;color:var(--mut)">Opens like an app — one tap, full screen</span></div>
+        <button class="btn sm" data-install="${title}" style="flex-shrink:0">${isIOS() ? 'How' : 'Install'}</button>
+        <button data-install-x="${key}" aria-label="Dismiss" style="border:0;background:none;font-size:20px;color:var(--mut);cursor:pointer;padding:4px">×</button></div>`;
+    },
+    open(title) {
+      if (isStandalone()) { alertSheet(`<h3>Already installed ✓</h3><p class="mut">You're using ${title} from your Home Screen.</p>`); return; }
+      if (!isIOS() && bip) { bip.prompt(); bip.userChoice.finally(() => { bip = null; }); return; }
+      if (isIOS()) {
+        const ipad = /iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && navigator.platform === 'MacIntel';
+        alertSheet(`<h3>Add ${title} to your Home Screen</h3>
+        ${inAppBrowser() ? `<div class="card" style="background:#fff4e5;border-color:#ffd8a8;margin:0 0 12px"><b style="font-size:14px">Opened from WhatsApp or another app?</b><p style="font-size:13px;color:var(--mut);margin-top:4px">First tap <b>⋯</b> or the compass icon and choose <b>Open in Safari</b>, then follow the steps below.</p></div>` : ''}
+        <ol style="padding-left:20px;display:grid;gap:14px;font-size:15px;line-height:1.45">
+          <li>Tap the <b>Share</b> button ${SHARE} ${ipad ? 'at the top of Safari, next to the address bar' : 'at the bottom of Safari (in Chrome, it\'s in the address bar at the top)'}.</li>
+          <li>Scroll down and tap <b>Add to Home Screen</b> ${PLUS}. <span style="color:var(--mut);font-size:13px">It's in the list below the app icons — keep scrolling if you don't see it.</span></li>
+          <li>Tap <b>Add</b> at the top right.</li>
+        </ol>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px;border-radius:14px;background:var(--sf2)"><img src="apple-touch-icon.png" alt="" width="48" height="48" style="border-radius:12px"><span style="font-size:13px;color:var(--mut)">This icon appears on your Home Screen. It opens full screen, and you stay logged in.</span></div>
+        <button class="btn full" style="margin-top:16px" data-close>Got it</button>`);
+        return;
+      }
+      alertSheet(`<h3>Install ${title}</h3><p class="mut">In Chrome, tap the <b>⋮</b> menu and choose <b>Add to Home screen</b> or <b>Install app</b>.</p><button class="btn full" style="margin-top:16px" data-close>Got it</button>`);
+    }
+  };
+  function alertSheet(html) {
+    const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg.innerHTML = `<div class="sheet">${html}</div>`;
+    bg.onclick = e => { if (e.target === bg || e.target.closest('[data-close]')) bg.remove(); }; document.body.appendChild(bg);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-install]'); if (b) { e.preventDefault(); install.open(b.dataset.install); return; }
+    const x = e.target.closest('[data-install-x]'); if (x) { try { localStorage.setItem(dismissedKey(x.dataset.installX), Date.now()); } catch (er) { } x.closest('.inst-banner').remove(); }
+  });
   const ERR = {
     OFFLINE: 'No internet connection — please try again.', SESSION_EXPIRED: 'Your session ended — please log in again.', BAD_PIN: 'Wrong PIN.', NOT_REGISTERED: 'This number is not registered with IBN Chit Fund.',
     LOCKED: 'Too many wrong PINs — try again in 15 minutes.', BAD_LOGIN: 'Wrong email or password.', PHONE_EXISTS: 'Another member already has this phone number.', BAD_PHONE: 'Enter a 10-digit mobile number.',
@@ -139,5 +189,5 @@ window.Chit = (() => {
   };
   const errText = e => ERR[e && e.message] || (e && e.message) || ERR.SERVER_ERROR;
 
-  return { rpc, fn, audioUrl, syncTime, now, liveView, channel, Broadcaster, Listener, spinNames, replayState, SPIN_MS, errText };
+  return { install, rpc, fn, audioUrl, syncTime, now, liveView, channel, Broadcaster, Listener, spinNames, replayState, SPIN_MS, errText };
 })();

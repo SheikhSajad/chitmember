@@ -8,6 +8,11 @@
 <meta name="description" content="IBN Chit Fund member app — your dues, live draws, results and replays.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IBN Member">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -167,7 +172,7 @@ function Login(){
   <label class="mut" for="ph" style="font-weight:700;display:block;margin-bottom:6px">Registered mobile number</label>
   <div class="row" style="gap:8px"><span class="in" style="width:auto;color:var(--mut)">+91</span><input class="in" id="ph" inputmode="numeric" maxlength="10" placeholder="10-digit number" value="${esc(phone)}" autocomplete="tel"></div>
   <button class="btn full" style="margin-top:14px" id="next">Continue</button>
-  <div class="card" style="margin-top:22px"><b style="font-size:13px">Demo members — PIN 1234</b><div class="list" style="margin-top:4px">${[['Mohammad Bhat','9910000000'],['Tariq Mir','9919597959'],['Showkat Malik','9951134110']].map(([n,p])=>`<div class="item" style="cursor:pointer" data-ph="${p}"><div class="grow"><b>${n}</b><span class="mut">+91 ${p}</span></div><span class="chip">Use</span></div>`).join('')}</div></div></div>`;
+  <div style="margin-top:18px">${Chit.install.banner('login','IBN Member')}</div><div class="card" style="margin-top:4px"><b style="font-size:13px">Demo members — PIN 1234</b><div class="list" style="margin-top:4px">${[['Mohammad Bhat','9910000000'],['Tariq Mir','9919597959'],['Showkat Malik','9951134110']].map(([n,p])=>`<div class="item" style="cursor:pointer" data-ph="${p}"><div class="grow"><b>${n}</b><span class="mut">+91 ${p}</span></div><span class="chip">Use</span></div>`).join('')}</div></div></div>`;
   return `<div class="login"><button class="btn ghost sm" style="align-self:flex-start;margin-bottom:24px" id="bk">← Change number</button>
   <h1 style="font-size:22px;font-weight:800">Enter your PIN</h1><p class="mut" style="margin:6px 0 20px">For +91 ${esc(phone)}. Your organiser gave you this PIN on WhatsApp.</p>
   <div class="otp">${[0,1,2,3].map(i=>`<input class="in" type="password" inputmode="numeric" maxlength="1" data-i="${i}" aria-label="PIN digit ${i+1}">`).join('')}</div>
@@ -284,7 +289,7 @@ function Home(){
   const m=curMonth(),k=nextK(),d=k!==null?evDate(k):null,p=paid(m),w=myWin(),dueBy=new Date(monthDate(m).getFullYear(),monthDate(m).getMonth(),P().dates[0]);
   const winners=S.draws.reduce((a,x)=>a+x.winners.length,0);
   const kyc=S.me.kyc_status;
-  return hdr('Hi, '+esc(S.me.name.split(' ')[0]))+
+  return hdr('Hi, '+esc(S.me.name.split(' ')[0]))+Chit.install.banner('member','IBN Member')+
   (isLive()?`<a class="card livecard" href="#/live"><div class="row between"><b><span class="livedot"></span>LIVE draw now</b><span class="chip w">Join ›</span></div><p style="margin-top:6px;font-size:14px;opacity:.95">Draw ${S.live.k+1} is happening${S.live.audio_on?' — the organiser is speaking live':''}. Tap to watch.</p></a>`:'')+
   (kyc==='pending'?`<div class="card row" style="background:var(--cc);border-color:#ffd2c4"><div class="ic c">🪪</div><div class="grow"><b>Aadhaar under verification</b><span class="mut">${esc(S.me.kyc_masked||'')} · the organiser will confirm soon</span></div></div>`:'')+
   `<div class="card" style="border-color:${p?'#bfe3ea':'#f6c9c4'}"><div class="row between"><span class="mut" style="font-weight:700">${monthName(m)} contribution</span><span class="chip ${p?'ok':'bad'}">${p?'✓ Paid':'Due'}</span></div>
@@ -368,7 +373,7 @@ function Profile(){
   <div class="item"><div class="ic">🪪</div><div class="grow"><b>Aadhaar ${esc(S.me.kyc_masked||'')}</b><span class="mut">${k==='verified'?(S.me.kyc_method==='qr'?'Verified by UIDAI QR':'Verified by organiser'):'Submitted · waiting for the organiser'}</span></div><span class="chip ${k==='verified'?'ok':'c'}">${k==='verified'?'Verified':'Pending'}</span></div>
   <div class="item"><div class="ic">💰</div><div class="grow"><b>${inr(P().monthly)} / month</b><span class="mut">${P().months} months · from ${monthName(0)}</span></div></div>
   <div class="item"><div class="ic">📅</div><div class="grow"><b>Draws on the ${P().dates.map(ord).join(' & ')}</b><span class="mut">${P().per_draw} winners per draw · ${inr(payout())} each · live in the app</span></div></div>
-  <div class="item" style="cursor:pointer" id="inst"><div class="ic">📲</div><div class="grow"><b>Install on phone</b><span class="mut">Add to home screen</span></div></div>
+  <div class="item" style="cursor:pointer" data-install="IBN Member"><div class="ic">📲</div><div class="grow"><b>Install on phone</b><span class="mut">Add to home screen</span></div></div>
   </div><button class="btn ghost full" id="out">Log out</button>
   <p class="mut" style="text-align:center;margin-top:18px">Built by <a href="https://sbnapps.com" style="color:var(--m)">SBNApps</a></p>`;
 }
@@ -389,10 +394,9 @@ function render(){
   if(a==='live')bindLive();
   else if(a==='replay')bindReplay(b);
   else if(!a){const k=nextK();if(k!==null&&$('#cd'))liveTimer=setInterval(()=>{const c=$('#cd');if(c)c.innerHTML=cd(evDate(k)-Chit.now())},1000);const u=$('#upi');if(u)u.onclick=()=>setTimeout(()=>toast('After paying, the organiser confirms it and this turns Paid'),600)}
-  if(a==='profile'){$('#out').onclick=()=>logout();$('#inst').onclick=()=>{if(window._bip)return window._bip.prompt();sheet(`<h3 style="margin-bottom:10px">Install</h3><p class="mut">Android (Chrome): ⋮ → <b>Add to Home screen</b><br><br>iPhone (Safari): Share → <b>Add to Home Screen</b></p><button class="btn full" style="margin-top:16px" data-close>OK</button>`)}}
+  if(a==='profile'){$('#out').onclick=()=>logout();}
 }
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._bip=e});
 render();
 if(token)refresh();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
