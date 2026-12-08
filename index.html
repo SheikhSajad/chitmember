@@ -172,7 +172,7 @@ function Login(){
   <label class="mut" for="ph" style="font-weight:700;display:block;margin-bottom:6px">Registered mobile number</label>
   <div class="row" style="gap:8px"><span class="in" style="width:auto;color:var(--mut)">+91</span><input class="in" id="ph" inputmode="numeric" maxlength="10" placeholder="10-digit number" value="${esc(phone)}" autocomplete="tel"></div>
   <button class="btn full" style="margin-top:14px" id="next">Continue</button>
-  <div style="margin-top:18px">${Chit.install.banner('login','IBN Member')}</div><div class="card" style="margin-top:4px"><b style="font-size:13px">Demo members — PIN 1234</b><div class="list" style="margin-top:4px">${[['Mohammad Bhat','9910000000'],['Tariq Mir','9919597959'],['Showkat Malik','9951134110']].map(([n,p])=>`<div class="item" style="cursor:pointer" data-ph="${p}"><div class="grow"><b>${n}</b><span class="mut">+91 ${p}</span></div><span class="chip">Use</span></div>`).join('')}</div></div></div>`;
+  <div style="margin-top:18px">${Chit.install.banner('login','IBN Member')}</div></div>`;
   return `<div class="login"><button class="btn ghost sm" style="align-self:flex-start;margin-bottom:24px" id="bk">← Change number</button>
   <h1 style="font-size:22px;font-weight:800">Enter your PIN</h1><p class="mut" style="margin:6px 0 20px">For +91 ${esc(phone)}. Your organiser gave you this PIN on WhatsApp.</p>
   <div class="otp">${[0,1,2,3].map(i=>`<input class="in" type="password" inputmode="numeric" maxlength="1" data-i="${i}" aria-label="PIN digit ${i+1}">`).join('')}</div>
