@@ -135,7 +135,7 @@ window.Chit = (() => {
     STILL_SPINNING: 'Wait for the wheel to stop.', NO_ELIGIBLE: 'No members left in the pot.', HAS_WINNERS: 'Winners are already drawn — publish the result instead.', NEED_WINNERS: 'Draw all winners first.',
     ALL_DONE: 'All draws are complete.', WEAK_PASSWORD: 'New password must be at least 8 characters.', OLD_QR: 'This is an old Aadhaar QR without UIDAI\'s signature. Download a fresh e-Aadhaar or use the Aadhaar app.',
     NOT_AADHAAR: 'That QR isn\'t an Aadhaar Secure QR. Scan the large QR on your Aadhaar card or e-Aadhaar.', ALREADY_VERIFIED: 'Your Aadhaar is already verified.', BAD_FILE: 'That file can\'t be used — try another photo.',
-    BAD_NUMBER: 'Check the Aadhaar number.', SERVER_ERROR: 'Something went wrong on our side — please try again.'
+    BAD_NUMBER: 'Check the Aadhaar number.', OWNER_ONLY: 'Only the owner can manage organisers.', BAD_EMAIL: 'Enter a valid email address.', EMAIL_EXISTS: 'An organiser with this email already exists.', CANT_REMOVE_OWNER: 'The owner account can\'t be removed here.', SERVER_ERROR: 'Something went wrong on our side — please try again.'
   };
   const errText = e => ERR[e && e.message] || (e && e.message) || ERR.SERVER_ERROR;
 
